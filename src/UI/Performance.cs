@@ -133,6 +133,7 @@ internal static partial class Desktop
             t.Installed
             && !t.Preview
             && owner == null
+            && cfg.Measure
             && !File.Exists(Timing.Client)
             && !PresentMon.Enabled
         )

@@ -17,7 +17,7 @@ class Policy
     public bool Eco;
     public bool Protect = true,
         Learn = true,
-        Measure = true,
+        Measure,
         Dynamic;
 
     public Policy(Title t)
@@ -48,7 +48,8 @@ class Policy
                 p.Min = min;
                 p.Protect = a[2] == "1";
                 p.Learn = a[3] == "1";
-                p.Measure = a[4] == "1";
+                // Older builds enabled sampling by default. Require an explicit selection on upgrade.
+                p.Measure = a[4] == "opt-in";
                 p.Dynamic = a[5] == "1" && t.ID == "2694490";
             }
         }
@@ -71,7 +72,7 @@ class Policy
                 Min,
                 Protect ? 1 : 0,
                 Learn ? 1 : 0,
-                Measure ? 1 : 0,
+                Measure ? "opt-in" : "0",
                 Dynamic ? 1 : 0,
                 Eco ? 1 : 0
             )

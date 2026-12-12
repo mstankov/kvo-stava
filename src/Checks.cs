@@ -135,6 +135,22 @@ internal static partial class Desktop
             4,
             "file"
         );
+        check(
+            ProcessIcons.ImagePath(Environment.ProcessId) == Environment.ProcessPath,
+            "limited icon lookup"
+        );
+        check(ProcessIcons.ImagePath(0) == null, "unavailable icon path");
+        var fixture = new Title("Sampling", "sampling-test", "Fixture", 180, 120, 60, 4);
+        check(!new Policy(fixture).Measure, "sampling disabled by default");
+        File.WriteAllText(Policy.FileName(fixture), "120|60|1|1|1|0|1");
+        var legacy = Policy.Load(fixture);
+        check(
+            !legacy.Measure && legacy.Eco && legacy.Top == 120,
+            "legacy sampling requires consent"
+        );
+        legacy.Measure = true;
+        legacy.Save(fixture);
+        check(Policy.Load(fixture).Measure, "sampling opt-in persists");
         var tmp = Path.Combine(LocalData.Root, "fixture.ini");
         var content =
             "framerate_limit=180\nframerate_limit_enabled=false\nbackground_framerate_limit=60\nbackground_framerate_limit_enabled=false\n";

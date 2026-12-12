@@ -68,13 +68,17 @@ internal static partial class Desktop
         var kind = selected.FileMode
             ? "its local configuration file"
             : "its NVIDIA application profile";
+        string sampling = settings[selected.ID].Measure
+            ? "Frame sampling is enabled. KVO STAVA may run PresentMon or NVIDIA FrameView."
+            : "External frame sampling is off.";
         var ownerWindow = dashboard.IsVisible ? dashboard : widget;
         return MessageBox.Show(
                 ownerWindow,
-                $"Apply a temporary FPS limit to {selected.Name} through {kind}? KVO STAVA will restore it after the game closes. For a normal launch, use Launch unchanged on Overview.",
+                $"Apply a temporary FPS limit to {selected.Name} through {kind}? KVO STAVA will restore it after the game closes. {sampling}\n\nFor monitoring only, choose Launch unchanged or use the game launcher.",
                 "Smart Launch",
                 MessageBoxButton.YesNo,
-                MessageBoxImage.Question
+                MessageBoxImage.Question,
+                MessageBoxResult.No
             ) == MessageBoxResult.Yes;
     }
 }

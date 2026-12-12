@@ -51,7 +51,12 @@ internal static partial class Desktop
                     {
                         if (
                             proc.Id != self.Id
-                            && proc.MainModule.FileName == self.MainModule.FileName
+                            && ProcessIcons.ImagePath(proc.Id) is string path
+                            && string.Equals(
+                                path,
+                                Environment.ProcessPath,
+                                StringComparison.OrdinalIgnoreCase
+                            )
                         )
                             AllowSetForegroundWindow(proc.Id);
                     }

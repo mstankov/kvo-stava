@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -9,6 +11,7 @@ using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Microsoft.Win32.SafeHandles;
 
 namespace KvoStava;
 
@@ -47,6 +50,29 @@ internal static class ProcessIcons
         }
     }
 
+    // Reading the executable path does not require enumerating modules or reading memory.
+    [DllImport("kernel32.dll")]
+    static extern SafeProcessHandle OpenProcess(uint access, bool inherit, int pid);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    static extern bool QueryFullProcessImageName(
+        SafeProcessHandle process,
+        uint flags,
+        StringBuilder path,
+        ref int length
+    );
+
+    internal static string ImagePath(int pid)
+    {
+        const uint queryLimitedInformation = 0x1000;
+        using var handle = OpenProcess(queryLimitedInformation, false, pid);
+        if (handle.IsInvalid)
+            return null;
+        var path = new StringBuilder(1024);
+        int length = path.Capacity;
+        return QueryFullProcessImageName(handle, 0, path, ref length) ? path.ToString() : null;
+    }
+
     static async Task<ImageSource> Load(ProcessReading row)
     {
         await limit.WaitAsync().ConfigureAwait(false);
@@ -54,10 +80,14 @@ internal static class ProcessIcons
         {
             return await Task.Run(() =>
                 {
-                    using var process = Process.GetProcessById(row.Pid);
-                    if (!row.Name.Equals(process.ProcessName, StringComparison.OrdinalIgnoreCase))
+                    string path = ImagePath(row.Pid);
+                    if (
+                        !row.Name.Equals(
+                            Path.GetFileNameWithoutExtension(path),
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
                         return null;
-                    string path = process.MainModule?.FileName;
                     if (
                         string.IsNullOrEmpty(path)
                         || path.StartsWith(@"\\")

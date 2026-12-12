@@ -793,6 +793,7 @@
                   /><CheckBox
                     Name="Measure"
                     Content="Sample frame rate"
+                    ToolTip="Allow an external tool (PresentMon or NVIDIA FrameView) to measure this game during Smart Launch."
                     Foreground="#E6E9F3"
                     Margin="0,10,0,4"
                   />
