@@ -1,0 +1,23 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.cs]
+indent_style = space
+indent_size = 4
+csharp_preserve_single_line_blocks = false
+csharp_preserve_single_line_statements = false
+# CSharpier owns whitespace, including long argument lists.
+dotnet_diagnostic.CA2200.severity = error
+dotnet_diagnostic.CA2016.severity = error
+dotnet_diagnostic.CA2012.severity = error
+dotnet_diagnostic.CA2254.severity = error
+dotnet_diagnostic.CA1826.severity = warning
+
+[*.{yml,xaml,csproj}]
+indent_size = 2
+indent_style = space

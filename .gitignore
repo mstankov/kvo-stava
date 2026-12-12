@@ -1,0 +1,15 @@
+**/bin/
+**/obj/
+.vs/
+.idea/
+artifacts/
+*.user
+*.log
+*.zip
+*.exe
+*.dll
+*.pdb
+*.csv
+*.txt
+*.local.*
+.env*

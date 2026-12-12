@@ -1,0 +1,40 @@
+<p align="center">
+  <img src="src/Assets/calm.png" width="104" alt="Calm">
+  <img src="src/Assets/wonder.png" width="104" alt="Curious">
+  <img src="src/Assets/stress.png" width="104" alt="Under load">
+  <img src="src/Assets/blown.png" width="104" alt="Mind blown">
+</p>
+
+# KVO STAVA
+
+A Windows gaming companion for people who leave creative work open while they play. See what is using video memory, choose a game profile and keep an eye on load from another screen. The headset guy changes expression with the pressure on your PC.
+
+Created by [Martin Stankov](https://stankovsolutions.com) · [MIT](LICENSE) · Windows x64 preview
+
+## Start in a minute
+
+1. Download **KvoStava-win-x64.zip** from [Releases](https://github.com/mstankov/kvo-stava/releases). Extract the entire folder to a permanent location. Open **KvoStava.exe**. The .NET runtime is included. This preview is unsigned. Verify the SHA-256 checksum against the release before running it.
+2. Open **Games**. KVO STAVA reads standard Steam libraries, Epic manifests and several known launcher locations. Choose **Scan again** after installing a game, or **Add game** for a trusted local executable. Ctrl+F searches. Stars mark favorites.
+3. Choose a title. Auto considers current CPU, GPU and memory pressure. The large FPS number is a proposed ceiling. Open **Performance** to set a maximum, preferred minimum or Energy saver. Energy saver caps the target at 90 unless your preferred minimum is higher.
+4. **Smart Launch** asks before applying temporary changes. Use **Performance → Launch unchanged** to skip them. Launcher-only titles always open normally. Some storefronts require launching through their own client.
+5. Choose **Show widget**, drag the title to another monitor and resize from the corner. Double-click the title to collapse. Right-click the tray icon to unlock click-through. Escape or closing the dashboard hides it. **Widget & app → Restore displays and exit** stops monitoring.
+
+## What changes on your PC
+
+- **No account, cloud sync or analytics.** Normal use needs no administrator privileges. Sign-in startup, frame tools and display controls are optional. The program does not close editors or inject code into games.
+- **Monitors** start unmanaged. Under Displays, set up each compatible display, select a period, change a slider and save. Automatic blends over 30 minutes. HDR uses SDR white in nits. DDC/CI controls supported SDR monitors. Pause stops writes. Stop managing leaves the current level. A normal exit attempts to restore levels on still-managed displays, preserving manual changes when detected.
+- **Smart Launch** supports recognized settings for Dota 2, Path of Exile 2, Diablo II Resurrected, Diablo IV, World of Warcraft, Cyberpunk 2077 and Euro Truck Simulator 2. File formats and install locations vary. For other recognized games such as World of Warships it can use an existing individual NVIDIA profile. It refuses to overwrite a custom limit. If setup fails, launch unchanged. No resolution changes are forced.
+- **Session safety.** A local recovery record is written before managed changes. Leave KVO STAVA running until the game exits. Allow about 20 seconds for launcher transitions. Check Activity for restoration. If a launch stalls, cancel it there after confirming the game is closed. Reopen the app after a crash to retry recovery. Never remove the data folder while restoration is pending.
+- **Load and learning.** The mascot reflects the highest observed pressure from CPU, RAM, GPU utilization, temperature and free VRAM. A state change takes two samples. GPU saturation alone is common in games. It does not prove a system fault. Auto rechecks at launch. During gameplay it offers advice and leaves the cap fixed. Learning requires consistent, credible samples from more than one session.
+- **Hardware limits.** Full GPU telemetry uses NVIDIA NVML on adapter zero. On other GPUs the CPU and RAM monitor and ordinary launch still work. Windows performance counters can provide per-process dedicated video memory across adapters. Reported allocations are estimates. Counter availability varies by driver, locale and permissions. Default caps use the primary display at startup. Restart after changing that display.
+- **Frame samples** are short and periodic. The app can use an existing compatible NVIDIA FrameView SDK test client. Alternatively connect a trusted [PresentMon console](https://github.com/GameTechDev/PresentMon/releases) in Widget & app. The adapter uses [v1 CSV metrics](https://github.com/GameTechDev/PresentMon/blob/main/README-ConsoleApplication.md) and checks the chosen binary's hash before use. Reconnect after updates. ETW permissions may be required. Missing data, focus changes and timing gaps reduce confidence. Samples describe application presents and may differ from displayed FPS. The new adapter has fixture coverage and still needs live hardware validation.
+
+## Data and removal
+
+Settings, game paths, optional tool details, session history, recovery data and local configuration backups stay in `%LOCALAPPDATA%\KvoStava`. Do not share that folder. To remove the app, finish sessions, disable launch at sign-in, choose Restore displays and exit, then delete the extracted folder. Remove the local data folder separately if you want to erase history. Share the original release ZIP with friends.
+
+## Development
+
+Use Windows x64, PowerShell 7, Git and the .NET 10 SDK. Run `./tools/verify.ps1` from the repository root, followed by `./tools/package.ps1`. Build output goes to artifacts. The app targets a Windows desktop session. Linux is outside this preview.
+
+See the [implementation plan](docs/PLAN.md), [engineering guide](CONTRIBUTING.md) and [third-party notices](NOTICE.md). Hardware adapters and artwork have separate considerations described there.

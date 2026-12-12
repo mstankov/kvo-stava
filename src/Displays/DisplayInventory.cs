@@ -1,0 +1,168 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using Forms = System.Windows.Forms;
+
+namespace KvoStava;
+
+internal sealed class DisplayProfile
+{
+    public string Id { get; set; }
+    public bool Hdr { get; set; }
+    public int[] Levels { get; set; }
+    public int Original { get; set; }
+    public Dictionary<string, int> GameBoost { get; set; } = new();
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int? Last { get; set; }
+    public bool Enabled { get; set; }
+}
+
+internal static class DisplayInventory
+{
+    public static List<Panel> Connected()
+    {
+        try
+        {
+            return Panel.All().ToList();
+        }
+        catch (IOException)
+        {
+            return [];
+        }
+    }
+
+    public static int Refresh =>
+        Connected()
+            .FirstOrDefault(d => d.device == Forms.Screen.PrimaryScreen?.DeviceName)
+            ?.RefreshHz
+        ?? 0;
+    public static int Ceiling { get; private set; } = SuggestedLimit(Refresh);
+
+    public static int SuggestedLimit(int hz) =>
+        hz < 30 ? 60 : Math.Clamp(hz >= 100 ? hz - 3 : hz, 30, 240);
+
+    public static string Describe(Panel p)
+    {
+        return p.model
+            + "   ·   "
+            + p.Width
+            + " × "
+            + p.Height
+            + (p.RefreshHz > 0 ? "   ·   " + p.RefreshHz + " Hz" : "")
+            + (p.HDR ? "   ·   HDR" : "   ·   SDR");
+    }
+}
+
+internal sealed class BrightnessService
+{
+    readonly string file = Path.Combine(LocalData.Root, "displays.json");
+    public List<DisplayProfile> Profiles { get; private set; } = [];
+
+    public void Load()
+    {
+        if (!File.Exists(file))
+            return;
+        Profiles = JsonSerializer.Deserialize<List<DisplayProfile>>(File.ReadAllText(file)) ?? [];
+        Profiles.RemoveAll(p =>
+            p?.Levels?.Length != 4
+            || p.Levels.Any(n => n < (p.Hdr ? 80 : 0) || n > (p.Hdr ? 300 : 100))
+        );
+    }
+
+    public void Save()
+    {
+        File.WriteAllText(file + ".tmp", JsonSerializer.Serialize(Profiles));
+        File.Move(file + ".tmp", file, true);
+    }
+
+    public DisplayProfile Find(Panel p) =>
+        Profiles.FirstOrDefault(x => x.Id == p.Identity && x.Hdr == p.HDR);
+
+    public DisplayProfile Probe(Panel panel)
+    {
+        int current = panel.HDR ? panel.White : panel.Ddc();
+        if (current < (panel.HDR ? 80 : 0) || current > (panel.HDR ? 300 : 100))
+            throw new IOException("Current brightness is outside supported range.");
+        var profile = Find(panel);
+        if (profile == null)
+        {
+            profile = new DisplayProfile
+            {
+                Id = panel.Identity,
+                Hdr = panel.HDR,
+                Levels = Enumerable.Repeat(current, 4).ToArray(),
+            };
+            Profiles.Add(profile);
+        }
+        profile.Original = current;
+        profile.Last = null;
+        profile.Enabled = true;
+        Save();
+        return profile;
+    }
+
+    public static int Blend(int[] values, int index, int minutes) =>
+        (int)
+            Math.Round(
+                values[(index + 3) % 4]
+                    + (values[index] - values[(index + 3) % 4]) * Math.Clamp(minutes / 30.0, 0, 1)
+            );
+
+    public string Apply(int index, int minutes, bool restore = false, string gameId = null)
+    {
+        if (LocalData.Testing || !Profiles.Any(p => p.Enabled))
+            return "No display changes";
+        var screens = DisplayInventory.Connected();
+        var results = new List<string>();
+        foreach (var profile in Profiles.Where(p => p.Enabled))
+        {
+            try
+            {
+                var panel = screens.SingleOrDefault(p =>
+                    p.Identity == profile.Id && p.HDR == profile.Hdr
+                );
+                if (panel == null)
+                {
+                    results.Add("Display offline or mode changed");
+                    continue;
+                }
+                int value = restore ? profile.Original : Blend(profile.Levels, index, minutes);
+                if (
+                    !restore
+                    && gameId != null
+                    && profile.Hdr
+                    && profile.GameBoost != null
+                    && profile.GameBoost.TryGetValue(gameId, out int boost)
+                )
+                    value = Math.Clamp(value + Math.Clamp(boost, 0, 40), 80, 300);
+                if (profile.Last == value)
+                    continue;
+                int before = panel.HDR ? panel.White : panel.Ddc();
+                // Leave manual adjustments in place when the session ends.
+                if (restore && (profile.Last == null || Math.Abs(before - profile.Last.Value) > 1))
+                    continue;
+                if (!restore && profile.Last == null)
+                    profile.Original = before;
+                if (before != value)
+                {
+                    if (panel.HDR)
+                        panel.SetWhite(value);
+                    else
+                        panel.Ddc(value);
+                    profile.Last = value;
+                    if (Math.Abs((panel.HDR ? panel.White : panel.Ddc()) - value) > 1)
+                        throw new IOException("Display rejected the change");
+                }
+                profile.Last = value;
+            }
+            catch (Exception e) when (e is IOException or InvalidOperationException)
+            {
+                results.Add(e.Message);
+            }
+        }
+        return string.Join(" · ", results);
+    }
+}

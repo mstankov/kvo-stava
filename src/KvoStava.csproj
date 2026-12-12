@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableDefaultPageItems>false</EnableDefaultPageItems>
+    <AssemblyName>KvoStava</AssemblyName>
+    <Product>KVO STAVA</Product>
+    <Authors>Martin Stankov</Authors>
+    <Company>Stankov Solutions</Company>
+    <Version>0.1.0</Version>
+    <ApplicationIcon>Assets/wonder.ico</ApplicationIcon>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource
+      Include="UI/*.xaml;Assets/*.ico;Assets/*.png"
+      LogicalName="%(Filename)%(Extension)"
+    />
+    <Content
+      Include="../LICENSE;../NOTICE.md;../README.md"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+  </ItemGroup>
+</Project>
