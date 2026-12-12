@@ -64,7 +64,7 @@ internal static partial class Desktop
             }
             running = current;
         }
-        if (tracked != null)
+        if (tracked != null && recoveryError == null)
         {
             if (tracked.Exe.Any(names.Contains))
             {
@@ -84,10 +84,36 @@ internal static partial class Desktop
         }
     }
 
+    static void LaunchUnchanged(Title title)
+    {
+        if (!ResolveEdits())
+            return;
+        Detect();
+        if (CurrentState != PlayState.Ready)
+            return;
+        RememberGame(title);
+        title.Start();
+        Log(title.Name + " · launched unchanged");
+        overrideMode = -1;
+        Hide();
+    }
+
     static void EndSession()
     {
-        string name = Session.Current.Name;
-        string msg = Session.Undo();
+        string name,
+            msg;
+        try
+        {
+            name = Session.Current.Name;
+            msg = Session.Undo();
+        }
+        catch (Exception error)
+        {
+            RecoveryFailed(error);
+            return;
+        }
+        recoveryError = null;
+        missingSince = DateTime.MinValue;
         if (countSamples > 0)
             msg += string.Format(
                 " · GPU {0}% · {1} W avg · {2:0.0} GiB min free",
@@ -96,7 +122,8 @@ internal static partial class Desktop
                 lowestFree
             );
         Log(name + " · " + msg);
-        Safe(() => report.Finish(name, msg));
+        if (seen)
+            Safe(() => report.Finish(name, msg));
         ResetTrack();
         tracked = null;
         seen = false;
@@ -112,11 +139,13 @@ internal static partial class Desktop
     {
         if (Session.Active || tracked != null || busy || !selected.Installed)
             return;
-        if (!selected.Preview && !ApproveChanges())
+        if (!ResolveEdits())
             return;
         busy = true;
         try
         {
+            if (!selected.Preview && !ApproveChanges())
+                return;
             Detect();
             if (running != null)
                 throw new IOException("Close the current game first.");
@@ -141,6 +170,7 @@ internal static partial class Desktop
                 deadline = DateTime.UtcNow.AddMinutes(5);
             }
             selected.Start();
+            RememberGame(selected);
             Log(
                 selected.Name
                     + (
@@ -148,11 +178,12 @@ internal static partial class Desktop
                             ? " · launcher only"
                             : " · " + Meter.Names[sessionTier] + " · " + sessionCap + " FPS"
                     )
-                    + " · "
-                    + data.Free.ToString("0.0")
-                    + " GiB free · GPU "
-                    + data.GPU
-                    + "% · CPU "
+                    + (
+                        data.Valid
+                            ? $" · {data.Free:0.0} GiB free · GPU {data.GPU}%"
+                            : " · GPU unavailable"
+                    )
+                    + " · CPU "
                     + data.CPU
                     + "%"
             );
@@ -161,7 +192,7 @@ internal static partial class Desktop
         }
         catch
         {
-            if (Session.Active && !Session.Current.Running())
+            if (Session.Active && !selected.Running())
                 EndSession();
             throw;
         }

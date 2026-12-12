@@ -36,9 +36,13 @@ internal static partial class Desktop
     {
         try
         {
-            var p = Panel.All().FirstOrDefault(v => v.device == scr.DeviceName);
+            var panels = Panel.All().ToArray();
+            var p = panels.FirstOrDefault(v => v.device == scr.DeviceName);
             if (p != null)
-                return p.model;
+                return
+                    string.IsNullOrWhiteSpace(p.model) || panels.Count(x => x.model == p.model) > 1
+                    ? p.Identity
+                    : p.model;
         }
         catch (Exception error)
         {
@@ -47,7 +51,12 @@ internal static partial class Desktop
         return scr.DeviceName;
     }
 
-    static string Friendly(string s) => s.Length > 10 ? s.Substring(0, 9) + "…" : s;
+    static string Friendly(string s)
+    {
+        if (s.Length == 16 && s.All(Uri.IsHexDigit))
+            return "Display " + (ScreenFor(s)?.DeviceName.LastOrDefault().ToString() ?? "");
+        return s.Length > 10 ? s.Substring(0, 9) + "…" : s;
+    }
 
     static double Clamp(double x, double min, double max)
     {

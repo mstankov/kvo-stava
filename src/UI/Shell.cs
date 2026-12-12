@@ -71,22 +71,24 @@ internal static partial class Desktop
 
     static void UpdateShell()
     {
+        ButtonNamed("Widget").Content =
+            pass ? "Unlock widget"
+            : widget.IsVisible ? "Focus widget"
+            : "Show widget";
         if (page == 0)
         {
-            Text("GameName", selected.Name);
-            var brush = selected.Installed ? Cover(selected, false) : null;
+            var displayed = tracked ?? running ?? selected;
+            Text("GameName", displayed.Name);
+            var brush = displayed.Installed ? Cover(displayed, false) : null;
             Control<Border>("Poster").Background = brush ?? fallback;
-            Text("Initial", brush == null ? Initials(selected) : "");
+            Text("Initial", brush == null ? Initials(displayed) : "");
             Text(
                 "CapLabel",
                 tracked != null ? "LAUNCH CAP"
                     : selected.Preview ? "SUGGESTION"
                     : "NEXT LAUNCH CAP"
             );
-            Text(
-                "Power",
-                data.Valid ? data.Temp + " °C    ·    " + data.Watts + " W" : "GPU unavailable"
-            );
+            Text("Power", GpuDetails(data));
             Text("Memory", data.Ram.ToString("0.0") + " GiB");
             Plot();
         }
@@ -97,7 +99,10 @@ internal static partial class Desktop
             Highlight("Hold", !paused && manual != "");
             Text(
                 "ScheduleState",
-                paused ? "Paused at current levels"
+                !brightness.Profiles.Any(p => p.Enabled)
+                        ? "Select Set up next to a compatible monitor."
+                    : paused ? "Paused at current levels"
+                    : displayIssue != "" ? displayIssue
                     : manual != "" ? "Holding " + manual + " until you switch back to Automatic"
                     : "Automatic schedule" + (status == "" ? "" : "   ·   " + status)
             );
@@ -140,6 +145,7 @@ internal static partial class Desktop
         ButtonNamed("Pass").Content = pass ? "Unlock widget" : "Click-through";
         foreach (var n in new[] { "MoveWidget", "PinWidget", "FoldWidget", "AlphaWidget", "Pass" })
             ButtonNamed(n).IsEnabled = enabled;
+        ButtonNamed("MoveWidget").IsEnabled = enabled && Forms.Screen.AllScreens.Length > 1;
         ButtonNamed("Alerts").Content = alerts ? "Notifications on" : "Notifications off";
         ButtonNamed("Motion").Content = motion ? "Animations on" : "Animations off";
         for (int i = 0; i < 3; i++)
@@ -234,6 +240,8 @@ internal static partial class Desktop
                 if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
                 {
                     Tab(4);
+                    if (page != 4)
+                        return;
                     Control<TextBox>("Search").Focus();
                     Control<TextBox>("Search").SelectAll();
                     e.Handled = true;
@@ -261,10 +269,18 @@ internal static partial class Desktop
         });
         Wire("Rescan", () => ScanGames(null));
         Wire("AddGame", AddGame);
+        Wire("Dismiss", DismissWelcome);
         Wire("Begin", () =>
         {
             DismissWelcome();
             Tab(4);
+        });
+        Wire("ClearFilters", () =>
+        {
+            starOnly = recentOnly = false;
+            Control<TextBox>("Search").Clear();
+            Library();
+            Control<TextBox>("Search").Focus();
         });
         Wire("Stars", () =>
         {
@@ -344,6 +360,8 @@ internal static partial class Desktop
         });
         add("Automatic brightness", () =>
         {
+            if (page == 1 && !ResolveEdits())
+                return;
             paused = false;
             manual = "";
             Tick(true);
@@ -356,6 +374,13 @@ internal static partial class Desktop
             Tab(4);
             Show();
         });
+        menu.Items.Add(new Forms.ToolStripSeparator());
+        add("Activity and recovery", () =>
+        {
+            Show();
+            Tab(2);
+        });
+        add("Restore displays and exit", RequestExit);
         tray.ContextMenuStrip = menu;
     }
 }

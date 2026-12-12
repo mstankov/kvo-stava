@@ -139,6 +139,8 @@ internal static partial class Desktop
 
     static void Tab(int p)
     {
+        if (page != p && !ResolveEdits())
+            return;
         bool changed = page != p;
         page = p;
         var names = new[] { "Play", "Screens", "More", "Perf", "Library", "Settings" };
@@ -161,7 +163,7 @@ internal static partial class Desktop
         }
         if (p == 4)
             Library();
-        if (p == 1)
+        if (p == 1 && changed)
             Fill();
         if (p == 3)
             FillPerformance();
@@ -218,16 +220,30 @@ internal static partial class Desktop
                 + "      ·      Shader workers   "
                 + m.Builds
         );
+        var state = CurrentState;
         Text(
             "Live",
-            tracked != null ? "●  Session"
-                : running != null ? "●  In game"
-                : "●  Monitoring"
+            "●  "
+                + (
+                    state switch
+                    {
+                        PlayState.Empty or PlayState.Ready => "Monitoring",
+                        PlayState.External => "External game",
+                        PlayState.Closing => "Game closed",
+                        _ => state.ToString(),
+                    }
+                )
         );
-        ButtonNamed("Pick").IsEnabled = tracked == null;
+        ButtonNamed("Pick").IsEnabled = state is PlayState.Ready or PlayState.Empty;
+        ButtonNamed("Configure").IsEnabled =
+            selected.Installed && state is not (PlayState.Recovery or PlayState.External);
         UpdateShell();
         for (int i = 0; i < 4; i++)
             Highlight(modes[i], overrideMode == i - 1);
+        ButtonNamed("Normal").Visibility =
+            state == PlayState.Ready && !selected.Preview
+                ? Visibility.Visible
+                : Visibility.Collapsed;
         bool locked = tracked == selected && Session.Active;
         if (locked)
             tier = sessionTier;
@@ -242,51 +258,61 @@ internal static partial class Desktop
                 : "Temporary NVIDIA limit · 30 FPS in background. Your graphics preset stays in place."
         );
         for (int j = 0; j < 4; j++)
-            ButtonNamed(modes[j]).IsEnabled = tracked == null;
-        ButtonNamed("Launch").Content =
-            tracked != null ? (seen ? "Session active" : "Waiting for game…")
-            : running != null ? "Game already open"
-            : Session.Active ? "Recovery needed"
-            : selected.Preview ? "Open launcher  ↗"
-            : "Smart Launch  ↗";
+            ButtonNamed(modes[j]).IsEnabled = state == PlayState.Ready;
+        ButtonNamed("Launch").Content = StateAction(state, selected);
         ButtonNamed("Launch").IsEnabled =
-            selected.Installed && tracked == null && running == null && !Session.Active && !busy;
-        if (!selected.Installed)
+            state is PlayState.Ready or PlayState.Empty or PlayState.Recovery;
+        if (state is PlayState.Closing or PlayState.Waiting or PlayState.Recovery)
+            Text("Why", SessionMessage(state));
+        if (state == PlayState.External)
+        {
+            Text("GameName", running.Name);
+            Text("Cap", "—");
+            Text("Mode", "Monitoring only");
+            Text("CapLabel", "EXTERNAL GAME");
+            Text("Why", "No launch limit applied by KVO STAVA.");
+            Text("Method", "Your selected profile will be available after this game closes.");
+        }
+        if (state == PlayState.Recovery)
+        {
+            Text("Cap", "—");
+            Text("CapLabel", "RESTORE PENDING");
+            Text("Mode", "Open Activity");
+            Text("Method", "Your recovery file is preserved until the settings are restored.");
+        }
+        if (state == PlayState.Empty)
         {
             Text("Initial", "+");
             Text("GameName", "Choose your first game");
             Text("Cap", "—");
             Text("Why", "Open Games to add a game or scan your libraries.");
             Text("Method", "Monitoring works without a linked game.");
-            ButtonNamed("Launch").Content = "No game selected";
+
             Text("Mode", "");
             Text("CapLabel", "");
         }
-        ButtonNamed("Recover").IsEnabled =
-            Session.Active && (tracked == null || !tracked.Running());
+        ButtonNamed("Pick").Visibility =
+            state == PlayState.Empty ? Visibility.Collapsed : Visibility.Visible;
+        var recover = ButtonNamed("Recover");
+        recover.Visibility = Session.Active ? Visibility.Visible : Visibility.Collapsed;
+        recover.IsEnabled = state is PlayState.Recovery or PlayState.Waiting or PlayState.Closing;
+        recover.Content = state switch
+        {
+            PlayState.Recovery => "Retry restore",
+            PlayState.Closing => "Restore now",
+            PlayState.Playing => "Settings will restore when the game closes",
+            _ => "Cancel pending launch and restore",
+        };
         Text(
             "Details",
-            string.Format(
-                "RAM free   {0:0.0} GiB     ·     GPU power   {1} W\n{2}",
-                m.Ram,
-                m.Watts,
-                status
-            )
+            $"RAM free   {m.Ram:0.0} GiB     ·     {GpuDetails(m)}\n" + (recoveryError ?? status)
         );
         if (DateTime.UtcNow > noticeTill)
             Text(
                 "Note",
-                page == 0 && m.Valid && m.Free < 3 && tracked == null && running == null
-                        ? "Low VRAM. A frame cap cannot free memory used by other apps. Consider waiting for builds to finish."
-                    : tracked != null
-                        ? tracked.Name
-                            + (
-                                seen
-                                    ? "  ·  Restores on exit"
-                                    : "  ·  Launch within 5 minutes or cancel in Activity"
-                            )
-                    : running != null ? running.Name + "  ·  External launch, no game changes"
-                    : Session.Active ? "Restore pending settings in Activity."
+                SessionMessage(state) != "" ? SessionMessage(state)
+                    : page == 0 && m.Valid && m.Free < 3
+                        ? "Low VRAM. A frame cap cannot free memory used by other apps."
                     : page == 1 ? status
                     : "KVO STAVA   ·   "
                         + (
@@ -342,12 +368,15 @@ internal static partial class Desktop
             });
             Wire("Slot" + i, () =>
             {
-                EditPeriod(j);
+                if (j != slot && ResolveEdits())
+                    EditPeriod(j);
             });
         }
         Wire("Save", SaveLevels);
         Wire("Schedule", () =>
         {
+            if (!ResolveEdits())
+                return;
             manual = "";
             paused = false;
             Tick(true);
@@ -356,12 +385,16 @@ internal static partial class Desktop
         });
         Wire("Pause", () =>
         {
+            if (!ResolveEdits())
+                return;
             paused = true;
-            Fill();
+            Refresh();
             Notify("Brightness paused at the current levels.");
         });
         Wire("Hold", () =>
         {
+            if (!ResolveEdits())
+                return;
             manual = Row(slot)[1];
             paused = false;
             Tick(true);
@@ -371,17 +404,23 @@ internal static partial class Desktop
         BindShell();
         Wire("Pick", () => Tab(4));
         Wire("Configure", () => Tab(3));
-        Wire("Launch", Launch);
+        Wire("Normal", () => LaunchUnchanged(selected));
+        Wire("Launch", PrimaryAction);
         Wire("Startup", () =>
         {
             Toggle();
             Tab(5);
         });
         Wire("Recover", () =>
-            Confirm(
-                "Restore the temporary settings now? This does not close the launcher.",
-                EndSession
-            )
+            Confirm("Restore the temporary settings now? This does not close the launcher.", () =>
+            {
+                if (recoveryError != null)
+                    ResumeSession();
+                else
+                    EndSession();
+                Refresh();
+                PaintWidget();
+            })
         );
         Wire("Guide", () =>
             Process.Start(
@@ -389,15 +428,7 @@ internal static partial class Desktop
                 "\"" + Path.Combine(AppContext.BaseDirectory, "README.md") + "\""
             )
         );
-        Wire("Exit", () =>
-        {
-            if (Session.Active)
-            {
-                Notify("Finish or restore the active game session first.");
-                return;
-            }
-            Restore();
-        });
+        Wire("Exit", RequestExit);
         dashboard.Closing += (s, e) =>
         {
             if (!quitting)

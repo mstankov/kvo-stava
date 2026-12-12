@@ -1,0 +1,182 @@
+using System;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+
+namespace KvoStava;
+
+internal static partial class Desktop
+{
+    static void StateChecks(Action<bool, string> check)
+    {
+        if (!testing)
+            throw new InvalidOperationException("Run the isolated checks with /test.");
+        void Click(string name) =>
+            ButtonNamed(name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        check(ValidSchedule(defaults), "valid schedule");
+        check(!ValidSchedule([]), "empty schedule");
+        check(!ValidSchedule(["07:00 A", "08:00 B", "12:00 C", "24:00 D"]), "invalid hour");
+        check(!ValidSchedule(["08:00 A", "07:00 B", "12:00 C", "23:00 D"]), "unordered periods");
+        check(!ValidSchedule(["07:00 A", "08:00 A", "12:00 C", "23:00 D"]), "duplicate period");
+        File.WriteAllText(schedule, "broken");
+        SetupDisplays();
+        check(
+            paused
+                && ValidSchedule(File.ReadAllLines(schedule))
+                && Directory.GetFiles(LocalData.Root, "*.bak").Length == 1,
+            "backup broken settings"
+        );
+        paused = false;
+        var profile = new DisplayProfile();
+        int level = 42,
+            writes = 0;
+        void Set(int n)
+        {
+            writes++;
+            level = n;
+        }
+        BrightnessService.SetLevel(profile, 30, false, () => level, Set);
+        check(profile.Original == 42 && level == 30, "capture before changing");
+        BrightnessService.SetLevel(profile, 30, false, () => level, Set);
+        check(writes == 1, "skip repeated level");
+        level = 55;
+        BrightnessService.SetLevel(profile, 42, true, () => level, Set);
+        check(level == 55, "keep user level");
+        level = 30;
+        bool rejected = false;
+        try
+        {
+            BrightnessService.SetLevel(profile, 60, false, () => level, _ => { });
+        }
+        catch (IOException)
+        {
+            rejected = true;
+        }
+        check(rejected && profile.Last == 30 && profile.Recheck, "failed readback not cached");
+        BrightnessService.SetLevel(profile, 60, false, () => level, Set);
+        check(
+            level == 60 && profile.Last == 60 && profile.Original == 42,
+            "retry without replacing original"
+        );
+        BrightnessService.SetLevel(profile, 42, true, () => level, Set);
+        check(level == 42, "restored initial");
+        Tab(4);
+        Click("ClearFilters");
+        check(!starOnly && !recentOnly && Control<TextBox>("Search").Text == "", "reset filters");
+        Click("Dismiss");
+        check(Control<Border>("Welcome").Visibility == Visibility.Collapsed, "dismiss");
+        selected = Title.All[0];
+        selected.Installed = false;
+        Tab(0);
+        check(
+            CurrentState == PlayState.Empty && !ButtonNamed("Configure").IsEnabled,
+            "empty library"
+        );
+        check(
+            ButtonNamed("Launch").IsEnabled
+                && ButtonNamed("Launch").Content.ToString() == "Add game",
+            "empty action"
+        );
+        selected.Installed = true;
+        Refresh();
+        check(
+            CurrentState == PlayState.Ready
+                && ButtonNamed("Normal").Visibility == Visibility.Visible,
+            "direct launch available"
+        );
+        running = Title.All[1];
+        Refresh();
+        check(
+            CurrentState == PlayState.External
+                && Control<TextBlock>("GameName").Text == running.Name
+                && Control<TextBlock>("Cap").Text == "—",
+            "external launch"
+        );
+        running = null;
+        tracked = selected;
+        seen = false;
+        deadline = DateTime.UtcNow.AddMinutes(2);
+        check(
+            CurrentState == PlayState.Waiting && SessionMessage(CurrentState).Contains("Activity"),
+            "waiting for game"
+        );
+        seen = true;
+        missingSince = DateTime.MinValue;
+        check(CurrentState == PlayState.Playing, "game detected");
+        widget.Show();
+        widget.Height = 201;
+        LayoutHud();
+        PaintWidget();
+        check(WidgetButton("Go").Content.ToString() == "Playing", "playing action");
+        missingSince = DateTime.UtcNow;
+        Refresh();
+        check(
+            CurrentState == PlayState.Closing
+                && Control<TextBlock>("Why").Text.Contains("restoring"),
+            "restore grace"
+        );
+        check(StateAction(CurrentState, selected) == "Restoring soon", "widget grace action");
+        PaintWidget();
+        check(WidgetControl<TextBlock>("Work").Text == "Restoring soon", "compact restore");
+        widget.Hide();
+        tracked = null;
+        seen = false;
+        missingSince = DateTime.MinValue;
+        File.WriteAllText(Session.Pending, "bad header");
+        ResumeSession();
+        Refresh();
+        check(
+            CurrentState == PlayState.Recovery && Session.Active && recoveryError != null,
+            "corrupt recovery"
+        );
+        check(
+            ButtonNamed("Launch").IsEnabled
+                && ButtonNamed("Launch").Content.ToString() == "Review recovery",
+            "review recovery"
+        );
+        File.WriteAllText(Session.Pending, "570|8|180");
+        ResumeSession();
+        check(Session.Active && tracked == null, "invalid tier retained");
+        File.Delete(Session.Pending);
+        recoveryError = null;
+        Tab(3);
+        check(!ProfileDirty(), "clean preferences");
+        Control<CheckBox>("Eco").IsChecked = !settings[selected.ID].Eco;
+        check(ProfileDirty(), "dirty preferences");
+        FillPerformance();
+        check(!ProfileDirty(), "discard changes");
+        data = new Meter { Ram = 16, CPU = 15 };
+        Refresh();
+        check(Control<TextBlock>("Core").Text.Contains("GPU —"), "GPU unavailable");
+        RecordChart();
+        check(gpus.Count == 0, "no fake GPU line");
+        previous = -1;
+        UpdateMood();
+        check(previous == 0, "initial mood");
+        data.CPU = 98;
+        UpdateMood();
+        check(previous == 0, "ignore single spike");
+        UpdateMood();
+        check(
+            previous == 3 && Control<TextBlock>("LoadReason").Text.Contains("CPU"),
+            "explain sustained load"
+        );
+        data = new Meter
+        {
+            Valid = true,
+            Ram = 20,
+            Free = 4,
+            GPU = 86,
+        };
+        check(Pressure.Level(data) == 2, "GPU stress");
+        data.GPU = 50;
+        check(Pressure.Level(data) == 1, "curious");
+        selected = Title.All[^1];
+        Tab(0);
+        Tab(3);
+        check(
+            !ButtonNamed("SavePerf").IsEnabled && ButtonNamed("Vanilla").IsEnabled,
+            "launcher only"
+        );
+    }
+}

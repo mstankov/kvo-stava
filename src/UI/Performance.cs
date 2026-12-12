@@ -70,8 +70,11 @@ internal static partial class Desktop
         var d = data.Detail;
         var t = editTitle;
         var cfg = settings[t.ID];
-        Text("PerfName", t.Name);
-        Text("Temp", data.Temp > 0 ? data.Temp + " °C  ·  " + data.Watts + " W" : "GPU —");
+        ButtonNamed("SavePerf").Content = ProfileDirty() ? "Save changes" : "Save preferences";
+        Text("PerfName", t.Installed ? t.Name : "Select a game in Games");
+        Text("Temp", GpuDetails(data));
+        ButtonNamed("Vanilla").ToolTip =
+            "Launch without changing frame limits or saving temporary game settings.";
         Text(
             "Core",
             "CPU "
@@ -79,8 +82,7 @@ internal static partial class Desktop
                 + "%   ·   Busiest thread "
                 + (d.Peak < 0 ? "—" : d.Peak + "%")
                 + "   ·   GPU "
-                + data.GPU
-                + "%"
+                + (data.Valid ? data.GPU + "%" : "—")
         );
         Text(
             "Creative",
@@ -115,15 +117,41 @@ internal static partial class Desktop
                 : t.Preview ? "Recommendation only. No settings are written for this title."
                 : "Auto adjusts the launch cap. A minimum is a preference, not guaranteed performance."
         );
-        bool free = tracked == null && !Session.Active;
+        bool free = t.Installed && tracked == null && !Session.Active;
+        if (!t.Installed)
+        {
+            Text("Timing", "No game selected");
+            Text("Advice", "You can monitor system load and background work without a game.");
+        }
+        else if (t.Preview)
+        {
+            Text("Timing", "Launcher only · no frame limit will be applied");
+        }
+        if (owner == t && CurrentState != PlayState.Playing)
+            Text("Timing", SessionMessage(CurrentState));
+        if (
+            t.Installed
+            && !t.Preview
+            && owner == null
+            && !File.Exists(Timing.Client)
+            && !PresentMon.Enabled
+        )
+            Text(
+                "Advice",
+                "No sampling tool detected. Connect PresentMon in Widget & app for FPS samples."
+            );
         ButtonNamed("Vanilla").IsEnabled = t.Installed && free && running == null;
         ButtonNamed("QueueShot").IsEnabled =
             (PresentMon.Enabled || File.Exists(Timing.Client))
             && owner == t
-            && seen
+            && CurrentState == PlayState.Playing
             && cfg.Measure
             && capture == null;
-        ButtonNamed("QueueShot").Content = queued ? "Sample queued" : "Sample on return";
+        ButtonNamed("QueueShot").Content =
+            queued ? "Cancel sample"
+            : capture != null ? "Sampling…"
+            : "Sample on return";
+        free &= !t.Preview;
         ButtonNamed("SavePerf").IsEnabled = ButtonNamed("Defaults").IsEnabled = free;
         foreach (
             string id in new[]
@@ -138,32 +166,39 @@ internal static partial class Desktop
             }
         )
             Control<FrameworkElement>(id).IsEnabled = free;
+        Control<CheckBox>("Learn").IsEnabled = free && Check("Measure");
+        ButtonNamed("QueueShot").Visibility =
+            owner == t ? Visibility.Visible : Visibility.Collapsed;
+        ButtonNamed("Vanilla").Content = t.Preview ? "Open launcher" : "Launch unchanged";
+    }
+
+    static void SavePreferences()
+    {
+        if (editTitle == null || Session.Active)
+            return;
+        var p = new Policy(editTitle)
+        {
+            Top = (int)Control<Slider>("Ceiling").Value,
+            Min = (int)Control<Slider>("Floor").Value,
+            Eco = Check("Eco"),
+            Protect = Check("Protect"),
+            Learn = Check("Learn"),
+            Measure = Check("Measure"),
+            Dynamic = Check("Dynamic"),
+        };
+        p.Save(editTitle);
+        settings[editTitle.ID] = p;
+        overrideMode = -1;
+        FillPerformance();
+        Notify("Saved for " + editTitle.Name);
     }
 
     static void BindPerformance()
     {
         foreach (string id in new[] { "Ceiling", "Floor" })
             Control<Slider>(id).ValueChanged += (s, e) => Levels();
-        Wire("SavePerf", () =>
-        {
-            if (editTitle == null || Session.Active)
-                return;
-            var p = new Policy(editTitle)
-            {
-                Top = (int)Control<Slider>("Ceiling").Value,
-                Min = (int)Control<Slider>("Floor").Value,
-                Eco = Check("Eco"),
-                Protect = Check("Protect"),
-                Learn = Check("Learn"),
-                Measure = Check("Measure"),
-                Dynamic = Check("Dynamic"),
-            };
-            p.Save(editTitle);
-            settings[editTitle.ID] = p;
-            overrideMode = -1;
-            FillPerformance();
-            Notify("Saved for " + editTitle.Name);
-        });
+        Control<CheckBox>("Measure").Click += (s, e) => RefreshPerformance();
+        Wire("SavePerf", SavePreferences);
         Wire("Defaults", () =>
             Confirm("Reset preferences and learned samples for " + editTitle.Name + "?", () =>
             {
@@ -179,16 +214,14 @@ internal static partial class Desktop
         );
         Wire("QueueShot", () =>
         {
-            queued = true;
-            Notify("Return to the game and keep it focused for 15 seconds.");
+            queued = !queued;
+            Notify(
+                queued
+                    ? "Return to the game and keep it focused for 15 seconds."
+                    : "Sample request cancelled."
+            );
+            RefreshPerformance();
         });
-        Wire("Vanilla", () =>
-        {
-            Detect();
-            if (running != null || Session.Active)
-                return;
-            editTitle.Start();
-            Hide();
-        });
+        Wire("Vanilla", () => LaunchUnchanged(editTitle));
     }
 }

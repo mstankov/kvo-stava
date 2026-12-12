@@ -64,11 +64,15 @@ internal static partial class Desktop
     static void RecordChart()
     {
         cpus.Enqueue(data.CPU);
-        gpus.Enqueue(data.GPU);
+        if (data.Valid)
+            gpus.Enqueue(data.GPU);
+        else
+            gpus.Clear();
         while (cpus.Count > 31)
         {
             cpus.Dequeue();
-            gpus.Dequeue();
+            if (gpus.Count > 31)
+                gpus.Dequeue();
         }
     }
 
@@ -91,24 +95,31 @@ internal static partial class Desktop
         Write("WG", data.Valid ? data.GPU + "%" : "—");
         Write("WC", samples.Count > 1 ? data.CPU + "%" : "…");
         Write("WM", data.Valid ? data.Free.ToString("0.0") + " GiB" : "—");
-        Write("Thermal", data.Valid ? data.Temp + " °C  ·  " + data.Watts + " W" : "GPU offline");
+        Write("Thermal", GpuDetails(data));
+        var state = CurrentState;
         bool gaming = layout == 1 || (layout == 0 && (tracked != null || running != null));
         string editors =
             "Unity " + data.Unity + "   Blender " + data.Blender + "   Shaders " + data.Builds;
         Write(
             "Work",
-            gaming
-                ? (
-                    Compact && owner != null ? frameLine
-                    : tracked != null ? sessionCap + " FPS cap"
-                    : running != null ? "External launch"
-                    : "Ready to play"
-                )
+            state is PlayState.Closing or PlayState.Recovery or PlayState.Waiting
+                    ? StateAction(state, tracked ?? selected)
+                : gaming
+                    ? (
+                        Compact && owner != null ? frameLine
+                        : tracked != null ? sessionCap + " FPS cap"
+                        : running != null ? "External launch"
+                        : "Ready to play"
+                    )
                 : editors
         );
-        WidgetControl<TextBlock>("Work").ToolTip = WidgetControl<TextBlock>("Work").Text;
+        WidgetControl<TextBlock>("Work").ToolTip =
+            SessionMessage(state) == ""
+                ? WidgetControl<TextBlock>("Work").Text
+                : SessionMessage(state);
         Graph("LineC", cpus);
         Graph("LineG", gpus);
+        WidgetButton("Move").IsEnabled = Forms.Screen.AllScreens.Length > 1;
         WidgetButton("Pin").Content = widget.Topmost ? "Pinned" : "Pin";
         WidgetButton("Pin").Background = new SolidColorBrush(
             widget.Topmost ? Color.FromRgb(84, 74, 144) : Color.FromRgb(37, 44, 62)
@@ -116,14 +127,16 @@ internal static partial class Desktop
         WidgetButton("Alpha").Content = opacity + "%";
         widget.Opacity = opacity / 100.0;
         var title = tracked ?? running ?? selected;
+        WidgetButton("Choose").ToolTip = title.Name;
         var cfg = settings[title.ID];
         int tier = overrideMode < 0 ? cfg.Tier(data, title) : overrideMode;
         WidgetButton("Choose").Content = !title.Installed
             ? "Choose game in dashboard"
             : title.Name + (running == null && tracked == null ? "   ▾" : "");
-        bool ready = running == null && tracked == null && !Session.Active && !busy;
+
+        bool ready = state == PlayState.Ready;
         WidgetButton("Choose").IsEnabled = ready && title.Installed;
-        WidgetButton("Go").IsEnabled = ready && title.Installed;
+        WidgetButton("Go").IsEnabled = ready || state is PlayState.Empty or PlayState.Recovery;
         for (int i = 0; i < 4; i++)
         {
             var b = WidgetButton("M" + i);
@@ -132,14 +145,17 @@ internal static partial class Desktop
                 overrideMode == i - 1 ? Color.FromRgb(84, 74, 144) : Color.FromRgb(37, 44, 62)
             );
         }
-        WidgetButton("Go").Content =
-            ready ? (title.Preview ? "Open launcher" : "Smart Launch")
-            : tracked != null && !seen ? "Waiting…"
-            : running != null ? "In game"
-            : "Recovery";
+        WidgetButton("Go").Content = StateAction(state, title);
         Write(
             "Predict",
-            !title.Installed ? "System monitoring"
+            state is PlayState.Recovery or PlayState.Closing or PlayState.Waiting
+                    ? state switch
+                    {
+                        PlayState.Waiting => "Prepared · " + sessionCap + " FPS",
+                        PlayState.Closing => "Game closed",
+                        _ => "Restore settings in Activity",
+                    }
+                : !title.Installed ? "System monitoring"
                 : layout == 2 ? "Work  ·  " + data.Ram.ToString("0.0") + " GiB RAM free"
                 : tracked != null ? (seen ? frameLine : "Prepared  ·  " + sessionCap + " FPS")
                 : running != null ? "External launch  ·  monitoring only"
@@ -170,15 +186,17 @@ internal static partial class Desktop
             reason = "Add a game in the dashboard.";
         Write(
             "WNote",
-            layout == 2 && DateTime.UtcNow >= noticeTill && data.Valid
-                ? (
-                    "Editor CPU "
-                    + data.Detail.CreativeCPU
-                    + "%   ·   GPU "
-                    + (data.Detail.CreativeGPU < 0 ? "—" : data.Detail.CreativeGPU + "%")
-                    + "   ·   "
-                    + data.Detail.Main
-                )
+            state is PlayState.Closing or PlayState.Recovery or PlayState.Waiting
+                    ? SessionMessage(state)
+                : layout == 2 && DateTime.UtcNow >= noticeTill && data.Valid
+                    ? (
+                        "Editor CPU "
+                        + data.Detail.CreativeCPU
+                        + "%   ·   GPU "
+                        + (data.Detail.CreativeGPU < 0 ? "—" : data.Detail.CreativeGPU + "%")
+                        + "   ·   "
+                        + data.Detail.Main
+                    )
                 : reason
         );
         WidgetControl<TextBlock>("Predict").ToolTip = WidgetControl<TextBlock>("Predict").Text;
@@ -192,8 +210,9 @@ internal static partial class Desktop
         {
             time = "Check schedule";
         }
-        WidgetButton("Light").Content = paused
-            ? "Brightness paused  ▾"
+        WidgetButton("Light").Content =
+            !brightness.Profiles.Any(p => p.Enabled) ? "Set up displays"
+            : paused ? "Brightness paused  ▾"
             : (manual == "" ? "Auto  ·  " : "Hold  ·  ") + time + "  ▾";
     }
 
@@ -232,13 +251,16 @@ internal static partial class Desktop
         {
             if (tracked != null || running != null)
                 return;
-            selected = (Title)list.SelectedItem;
-            overrideMode = -1;
+            if (!ResolveEdits())
+                return;
+            RememberGame((Title)list.SelectedItem);
             if (page == 3)
                 FillPerformance();
         }
         else
         {
+            if (page == 1 && !ResolveEdits())
+                return;
             paused = k == 5;
             if (!paused)
             {
@@ -276,11 +298,18 @@ internal static partial class Desktop
         if (rehome)
         {
             rehome = false;
+            brightness.Recheck();
+            lastMinute = -1;
+            if (page == 1 && !PeriodDirty())
+                Safe(RenderScreens);
             if (enabled)
                 Place();
         }
         if (DateTime.UtcNow > saveAt)
+        {
+            saveAt = DateTime.MaxValue;
             Remember(true);
+        }
     }
 
     static void BindWidget()
@@ -306,14 +335,20 @@ internal static partial class Desktop
             }
             catch
             {
-                enabled = true;
+                enabled = false;
+                Notify("Could not read the widget layout. Use Show widget to start again.");
             }
         Wire("Widget", () =>
         {
             Unlock();
             OpenWidget();
+            UpdateShell();
         });
-        On("WX", HideWidget);
+        On("WX", () =>
+        {
+            HideWidget();
+            UpdateShell();
+        });
         On("Pin", () =>
         {
             widget.Topmost = !widget.Topmost;
@@ -341,7 +376,16 @@ internal static partial class Desktop
             Remember(true);
         });
         On("Choose", () => Options(true));
-        On("Light", () => Options(false));
+        On("Light", () =>
+        {
+            if (!brightness.Profiles.Any(p => p.Enabled))
+            {
+                Show();
+                Tab(1);
+            }
+            else
+                Options(false);
+        });
         On("Cancel", () => WidgetControl<Border>("WPicker").Visibility = Visibility.Collapsed);
         for (int i = 0; i < 4; i++)
         {
@@ -356,7 +400,7 @@ internal static partial class Desktop
         {
             try
             {
-                Launch();
+                PrimaryAction();
             }
             finally
             {

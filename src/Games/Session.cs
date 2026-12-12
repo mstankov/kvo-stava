@@ -18,10 +18,26 @@ class Session
     {
         get { return File.Exists(Pending); }
     }
-    public static Title Current
+
+    public static (Title Title, int Tier, int Cap) ReadHeader()
     {
-        get { return Title.All.Single(t => t.ID == File.ReadLines(Pending).First().Split('|')[0]); }
+        var header = File.ReadLines(Pending).FirstOrDefault()?.Split('|');
+        if (
+            header == null
+            || header.Length is < 2 or > 3
+            || !int.TryParse(header[1], out var tier)
+            || tier is < 0 or > 2
+        )
+            throw new IOException("Invalid recovery header. Keep Pending.txt for review.");
+        var title = Title.Known.SingleOrDefault(t => t.ID == header[0])
+            ?? throw new IOException("Unrecognized recovery game.");
+        int cap = title.Caps[tier];
+        if (header.Length == 3 && (!int.TryParse(header[2], out cap) || cap is < 30 or > 240))
+            throw new IOException("Invalid saved frame limit.");
+        return (title, tier, cap);
     }
+
+    public static Title Current => ReadHeader().Title;
 
     public static string FileFor(Title t)
     {
@@ -134,19 +150,6 @@ class Session
         }
     }
 
-    public static int SavedCap
-    {
-        get
-        {
-            var a = File.ReadLines(Pending).First().Split('|');
-            return a.Length >= 3 ? int.Parse(a[2]) : Current.Caps[SavedTier];
-        }
-    }
-    public static int SavedTier
-    {
-        get { return int.Parse(File.ReadLines(Pending).First().Split('|')[1]); }
-    }
-
     // Persist the old and proposed values before committing either kind of write.
     static void Journal(Title t, List<string> entries, int tier, int cap)
     {
@@ -233,6 +236,11 @@ class Session
         if (t.Running())
             throw new IOException("Waiting for game to close");
         var rows = File.ReadAllLines(Pending).Skip(1).Select(l => l.Split('|')).ToArray();
+        if (
+            rows.Any(row => row.Length != 3)
+            || rows.Select(r => r[0]).Distinct().Count() != rows.Length
+        )
+            throw new IOException("Invalid recovery entries. Changes were left untouched.");
         int kept = 0;
         if (t.FileMode)
         {

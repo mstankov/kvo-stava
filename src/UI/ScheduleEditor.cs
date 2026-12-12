@@ -52,6 +52,15 @@ internal static partial class Desktop
     {
         var a = lines();
         var row = Row(slot);
+        if (
+            !TimeSpan.TryParseExact(
+                Control<TextBox>("StartTime").Text.Trim(),
+                @"hh\:mm",
+                System.Globalization.CultureInfo.InvariantCulture,
+                out _
+            )
+        )
+            throw new IOException("Enter a 24-hour time such as 23:30.");
         var times = Enumerable
             .Range(0, 4)
             .Select(i =>
@@ -65,11 +74,26 @@ internal static partial class Desktop
         if (times.Distinct().Count() != 4 || !times.SequenceEqual(times.OrderBy(t => t)))
             throw new Exception("Keep the four start times in order, from morning to night.");
         a[slot] = times[slot].ToString(@"hh\:mm") + " " + row[1];
-        foreach (var pair in sliders)
-            pair.Key.Levels[slot] = (int)pair.Value.Value;
-        brightness.Save();
+        var original = sliders.Keys.ToDictionary(p => p, p => p.Levels[slot]);
         File.WriteAllLines(schedule + ".tmp", a);
-        File.Replace(schedule + ".tmp", schedule, null);
+        bool saved = false;
+        try
+        {
+            foreach (var pair in sliders)
+                pair.Key.Levels[slot] = (int)pair.Value.Value;
+            brightness.Save();
+            saved = true;
+            File.Replace(schedule + ".tmp", schedule, null);
+            periods = a;
+        }
+        catch
+        {
+            foreach (var pair in original)
+                pair.Key.Levels[slot] = pair.Value;
+            if (saved)
+                brightness.Save();
+            throw;
+        }
         Tick(true);
         EditPeriod(slot);
         Notify("Saved " + row[1] + "  ·  " + status);

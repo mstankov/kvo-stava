@@ -142,7 +142,12 @@ internal static partial class Desktop
                 var ignored = task.Exception;
             }
         }
-        if (owner == null || tracked != owner || !seen || !Session.Active)
+        if (
+            owner == null
+            || tracked != owner
+            || CurrentState != PlayState.Playing
+            || !Session.Active
+        )
             return;
         var policy = settings[owner.ID];
         bool pressure = (
@@ -167,6 +172,11 @@ internal static partial class Desktop
             );
         if (lowCount == 10 && policy.Protect && advice.Contains("Sustained"))
             Coach("Development load eased. No mid-game driver changes.", false);
+        if (!policy.Measure)
+        {
+            frameLine = "Frame sampling off";
+            return;
+        }
         if (!PresentMon.Enabled && !File.Exists(Timing.Client))
         {
             frameLine = "Frame sampling unavailable on this PC";
@@ -183,11 +193,7 @@ internal static partial class Desktop
             framePid = pid;
             foregroundSince = DateTime.UtcNow;
         }
-        if (!policy.Measure)
-        {
-            frameLine = "Frame sampling off";
-            return;
-        }
+
         if (
             capture != null
             || (!queued && DateTime.UtcNow < nextCapture)

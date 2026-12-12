@@ -100,6 +100,7 @@ internal static partial class Desktop
         widget.Hide();
         dashboard.Close();
         check(!dashboard.IsVisible, "hide");
+        StateChecks(check);
         check(
             DisplayInventory.SuggestedLimit(240) == 237
                 && DisplayInventory.SuggestedLimit(60) == 60,

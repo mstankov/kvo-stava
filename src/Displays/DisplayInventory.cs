@@ -17,6 +17,12 @@ internal sealed class DisplayProfile
 
     [System.Text.Json.Serialization.JsonIgnore]
     public int? Last { get; set; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HasBaseline { get; set; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool Recheck { get; set; }
     public bool Enabled { get; set; }
 }
 
@@ -66,10 +72,20 @@ internal sealed class BrightnessService
         if (!File.Exists(file))
             return;
         Profiles = JsonSerializer.Deserialize<List<DisplayProfile>>(File.ReadAllText(file)) ?? [];
-        Profiles.RemoveAll(p =>
+        if (
+            Profiles.Any(p => p == null || string.IsNullOrWhiteSpace(p.Id))
+            || Profiles.GroupBy(p => (p.Id, p.Hdr)).Any(group => group.Count() > 1)
+        )
+        {
+            Profiles = [];
+            throw new IOException("Invalid or duplicate display profile.");
+        }
+        int rejected = Profiles.RemoveAll(p =>
             p?.Levels?.Length != 4
             || p.Levels.Any(n => n < (p.Hdr ? 80 : 0) || n > (p.Hdr ? 300 : 100))
         );
+        if (rejected > 0)
+            throw new IOException("Invalid brightness profile.");
     }
 
     public void Save()
@@ -97,10 +113,19 @@ internal sealed class BrightnessService
             };
             Profiles.Add(profile);
         }
+        profile.HasBaseline = true;
         profile.Original = current;
         profile.Last = null;
         profile.Enabled = true;
-        Save();
+        try
+        {
+            Save();
+        }
+        catch
+        {
+            profile.Enabled = false;
+            throw;
+        }
         return profile;
     }
 
@@ -111,10 +136,61 @@ internal sealed class BrightnessService
                     + (values[index] - values[(index + 3) % 4]) * Math.Clamp(minutes / 30.0, 0, 1)
             );
 
-    public string Apply(int index, int minutes, bool restore = false, string gameId = null)
+    // Last represents a confirmed hardware reading. A failed readback must stay retryable.
+    internal static void SetLevel(
+        DisplayProfile profile,
+        int target,
+        bool restore,
+        Func<int> read,
+        Action<int> write
+    )
+    {
+        if (restore && !profile.HasBaseline)
+            return;
+        if (!restore && profile.Last == target && !profile.Recheck)
+            return;
+        int before = read();
+        int tolerance = profile.Hdr ? 1 : 0;
+        if (restore && (profile.Last == null || Math.Abs(before - profile.Last.Value) > tolerance))
+            return;
+        if (!profile.HasBaseline)
+        {
+            profile.Original = before;
+            profile.HasBaseline = true;
+        }
+        if (before != target)
+        {
+            write(target);
+            profile.Recheck = true;
+            if (Math.Abs(read() - target) > tolerance)
+                throw new IOException("Brightness was not confirmed. Retrying shortly.");
+        }
+        profile.Last = target;
+        profile.Recheck = false;
+    }
+
+    string lastError = "";
+    DateTime nextAttempt;
+
+    public void Recheck()
+    {
+        foreach (var profile in Profiles)
+            profile.Recheck = true;
+        nextAttempt = DateTime.MinValue;
+    }
+
+    public string Apply(
+        int index,
+        int minutes,
+        bool restore = false,
+        string gameId = null,
+        bool force = false
+    )
     {
         if (LocalData.Testing || !Profiles.Any(p => p.Enabled))
-            return "No display changes";
+            return "";
+        if (!restore && !force && DateTime.UtcNow < nextAttempt)
+            return lastError;
         var screens = DisplayInventory.Connected();
         var results = new List<string>();
         foreach (var profile in Profiles.Where(p => p.Enabled))
@@ -126,6 +202,7 @@ internal sealed class BrightnessService
                 );
                 if (panel == null)
                 {
+                    profile.Recheck = true;
                     results.Add("Display offline or mode changed");
                     continue;
                 }
@@ -138,31 +215,27 @@ internal sealed class BrightnessService
                     && profile.GameBoost.TryGetValue(gameId, out int boost)
                 )
                     value = Math.Clamp(value + Math.Clamp(boost, 0, 40), 80, 300);
-                if (profile.Last == value)
-                    continue;
-                int before = panel.HDR ? panel.White : panel.Ddc();
-                // Leave manual adjustments in place when the session ends.
-                if (restore && (profile.Last == null || Math.Abs(before - profile.Last.Value) > 1))
-                    continue;
-                if (!restore && profile.Last == null)
-                    profile.Original = before;
-                if (before != value)
-                {
-                    if (panel.HDR)
-                        panel.SetWhite(value);
-                    else
-                        panel.Ddc(value);
-                    profile.Last = value;
-                    if (Math.Abs((panel.HDR ? panel.White : panel.Ddc()) - value) > 1)
-                        throw new IOException("Display rejected the change");
-                }
-                profile.Last = value;
+                SetLevel(
+                    profile,
+                    value,
+                    restore,
+                    () => profile.Hdr ? panel.White : panel.Ddc(),
+                    target =>
+                    {
+                        if (profile.Hdr)
+                            panel.SetWhite(target);
+                        else
+                            panel.Ddc(target);
+                    }
+                );
             }
             catch (Exception e) when (e is IOException or InvalidOperationException)
             {
                 results.Add(e.Message);
             }
         }
-        return string.Join(" · ", results);
+        lastError = string.Join(" · ", results.Distinct());
+        nextAttempt = DateTime.UtcNow.AddSeconds(lastError.Length > 0 ? 15 : 0);
+        return lastError;
     }
 }

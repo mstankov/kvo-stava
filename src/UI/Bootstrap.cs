@@ -159,6 +159,7 @@ internal static partial class Desktop
                 SetupDisplays();
                 Bind();
                 BindWidget();
+                Safe(RestoreLastGame);
                 SetupWelcome();
                 Sample();
                 Tab(0);
@@ -207,23 +208,9 @@ internal static partial class Desktop
                     if (e.Button == Forms.MouseButtons.Left)
                         Safe(Show);
                 };
-                if (Session.Active)
-                {
-                    Safe(() =>
-                    {
-                        tracked = Session.Current;
-                        selected = tracked;
-                        seen = tracked.Running();
-                        deadline = DateTime.UtcNow.AddMinutes(5);
-                        sessionTier = Session.SavedTier;
-                        sessionCap = Session.SavedCap;
-                        BeginMetrics();
-                        ResetTrack();
-                        if (!seen)
-                            EndSession();
-                    });
-                }
+                ResumeSession();
                 Detect();
+                Refresh();
                 if (!testing)
                     Safe(() => Tick(false));
                 if (enabled)
@@ -244,26 +231,25 @@ internal static partial class Desktop
                         }
                         if (show.WaitOne(0))
                             Show();
-                        WidgetTick();
+                        Safe(WidgetTick);
                         if (++ticks % 12 == 0)
                         {
                             Sample();
-                            Detect();
-                            PerformanceTick();
+                            Safe(Detect);
+                            Safe(PerformanceTick);
                             if (!testing)
                                 Safe(() => Tick(false));
                             RecordChart();
                             if (dashboard.IsVisible)
-                                Refresh();
-                            PaintWidget();
+                                Safe(Refresh);
+                            Safe(PaintWidget);
                             UpdateMood();
                         }
                     });
                 timer.Start();
-                if (args.Contains("/restore"))
+                if (args.Contains("/restore") && !Session.Active)
                 {
-                    if (!Session.Active)
-                        Restore();
+                    Restore();
                     return;
                 }
                 if (!args.Contains("/quiet") && !args.Contains("/startup"))

@@ -71,7 +71,7 @@ internal static partial class Desktop
         var ownerWindow = dashboard.IsVisible ? dashboard : widget;
         return MessageBox.Show(
                 ownerWindow,
-                $"Apply a temporary FPS limit to {selected.Name} through {kind}? KVO STAVA will restore it after the game closes. For a normal launch, use Performance → Launch unchanged.",
+                $"Apply a temporary FPS limit to {selected.Name} through {kind}? KVO STAVA will restore it after the game closes. For a normal launch, use Launch unchanged on Overview.",
                 "Smart Launch",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Question

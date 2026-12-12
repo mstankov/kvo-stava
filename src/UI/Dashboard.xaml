@@ -180,14 +180,23 @@
     <DockPanel Background="#171B27" LastChildFill="False">
       <StackPanel DockPanel.Dock="Top" Margin="14,26,14,0">
         <StackPanel Margin="0,0,0,16">
-          <Image Name="Mascot" Height="98" /><TextBlock
-            HorizontalAlignment="Center"
-            FontWeight="Bold"
-            FontSize="20"
-            Margin="0,8"
-          >
+          <Image
+            Name="Mascot"
+            Height="80"
+            ToolTip="Overall load uses CPU, RAM and available GPU readings. Game recommendations also consider the selected game."
+          /><TextBlock HorizontalAlignment="Center" FontWeight="Bold" FontSize="20" Margin="0,8">
             KVO STAVA
-          </TextBlock><TextBlock Name="Mood" HorizontalAlignment="Center" Foreground="#FED781" />
+          </TextBlock><TextBlock
+            Name="Mood"
+            HorizontalAlignment="Center"
+            Foreground="#FED781"
+          /><TextBlock
+            Name="LoadReason"
+            HorizontalAlignment="Center"
+            Foreground="#ABB5C9"
+            FontSize="12"
+            Margin="0,3,0,0"
+          />
         </StackPanel>
         <Button Name="PlayTab" Height="44" Margin="0,3" HorizontalContentAlignment="Left">
           <StackPanel Orientation="Horizontal">
@@ -236,7 +245,7 @@
           Style="{StaticResource Hint}"
           Margin="0,5,0,0"
         >
-          v0.1 · Martin Stankov
+          v0.1.1 · Martin Stankov
         </TextBlock>
       </StackPanel>
     </DockPanel>
@@ -267,7 +276,14 @@
               Margin="0,0,0,12"
             >
               <DockPanel>
-                <Button Name="Begin" Content="Choose game" DockPanel.Dock="Right" /><TextBlock
+                <Button
+                  Name="Dismiss"
+                  Content="×"
+                  DockPanel.Dock="Right"
+                  ToolTip="Dismiss welcome"
+                  Width="34"
+                  Margin="6,0,0,0"
+                /><Button Name="Begin" Content="Choose game" DockPanel.Dock="Right" /><TextBlock
                   Name="Intro"
                   VerticalAlignment="Center"
                   Margin="0,0,14,0"
@@ -360,7 +376,13 @@
                         Margin="3"
                         Background="#83E4C9"
                         Foreground="#102023"
-                      /><Button Name="Configure" Content="Game preferences" Margin="3" />
+                      /><Button
+                        Name="Normal"
+                        Content="Launch unchanged"
+                        Margin="3"
+                        FontSize="13"
+                        ToolTip="Open without changing FPS limits"
+                      /><Button Name="Configure" Content="Preferences" Margin="3" />
                     </UniformGrid>
                   </StackPanel>
                 </Grid>
@@ -430,7 +452,13 @@
                 Margin="0,0,8,0"
               /><TextBlock VerticalAlignment="Center" Name="Detected" TextWrapping="Wrap" />
             </DockPanel><DockPanel>
-              <Button Name="Stars" Content="Favorites" Margin="3" DockPanel.Dock="Right" /><Button
+              <Button
+                Name="ClearFilters"
+                Content="Clear"
+                Margin="3"
+                DockPanel.Dock="Right"
+                ToolTip="Reset search and filters"
+              /><Button Name="Stars" Content="Favorites" Margin="3" DockPanel.Dock="Right" /><Button
                 Name="Recent"
                 Content="Recent"
                 Margin="3"
@@ -529,6 +557,7 @@
                   /><CheckBox
                     Name="Learn"
                     Content="Use previous samples"
+                    ToolTip="Learning needs frame sampling and consistent results from multiple sessions."
                     Foreground="#E6E9F3"
                     Margin="0,4,14,4"
                   /><CheckBox

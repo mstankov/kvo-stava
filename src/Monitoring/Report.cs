@@ -56,12 +56,30 @@ internal sealed class Report
 
 internal static class Pressure
 {
-    public static int Level(Meter m)
+    public static int Level(Meter m) => Describe(m).Level;
+
+    public static (int Level, string Reason) Describe(Meter m)
     {
-        if (m.CPU >= 93 || m.Ram < 2 || m.Valid && (m.Temp >= 85 || m.Free < .75 || m.GPU >= 97))
-            return 3;
-        if (m.CPU >= 75 || m.Ram < 4 || m.Valid && (m.Free < 2 || m.GPU >= 80 || m.Temp >= 80))
-            return 2;
-        return m.CPU >= 40 || m.Ram < 8 || m.Valid && (m.GPU >= 40 || m.Free < 3) ? 1 : 0;
+        var readings = new List<(int Level, string Reason)>();
+        void Add(double value, double moderate, double high, double peak, string detail)
+        {
+            int rank =
+                value >= peak ? 3
+                : value >= high ? 2
+                : value >= moderate ? 1
+                : 0;
+            readings.Add((rank, detail));
+        }
+        Add(m.CPU, 40, 75, 93, $"CPU {m.CPU}%");
+        if (m.Ram > 0)
+            Add(-m.Ram, -8, -4, -2, $"{m.Ram:0.0} GiB RAM free");
+        if (m.Valid)
+        {
+            Add(m.Temp, 80, 80, 85, $"GPU {m.Temp} °C");
+            Add(-m.Free, -3, -2, -.75, $"{m.Free:0.0} GiB VRAM free");
+            Add(m.GPU, 40, 80, 97, $"GPU {m.GPU}%");
+        }
+        var top = readings.MaxBy(r => r.Level);
+        return top.Level == 0 ? (0, m.Valid ? "Light system load" : "CPU and RAM only") : top;
     }
 }

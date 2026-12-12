@@ -129,7 +129,7 @@
             Cursor="SizeAll"
             ToolTip="Drag to move · Double click to resize"
           >
-            <Image Name="TinyMascot" Width="30" Height="30" />
+            <Image Name="TinyMascot" Margin="0,0,4,0" Width="30" Height="30" />
             <TextBlock FontWeight="SemiBold" VerticalAlignment="Center" FontSize="12">
               KVO STAVA
             </TextBlock>

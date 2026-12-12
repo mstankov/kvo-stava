@@ -91,6 +91,8 @@ internal static partial class Desktop
         var panel = Control<System.Windows.Controls.Primitives.UniformGrid>("Tiles");
         panel.Children.Clear();
         string query = Control<TextBox>("Search").Text.Trim();
+        ButtonNamed("ClearFilters").Visibility =
+            starOnly || recentOnly || query.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         Highlight("Stars", starOnly);
         Highlight("Recent", recentOnly);
         var recent = new List<Title>();
@@ -109,7 +111,7 @@ internal static partial class Desktop
             )
         )
         {
-            if (!t.Installed && !testing)
+            if (!t.Installed)
                 continue;
             if (
                 (starOnly && !favorites.Contains(t.ID))
@@ -172,8 +174,8 @@ internal static partial class Desktop
                 {
                     if (tracked != null)
                         return;
-                    selected = t;
-                    overrideMode = -1;
+                    RememberGame(t);
+                    DismissWelcome();
                     Tab(0);
                     PaintWidget();
                 });
@@ -199,6 +201,11 @@ internal static partial class Desktop
                     SaveUI();
                     Library();
                 });
+            System.Windows.Automation.AutomationProperties.SetName(pick, t.Name);
+            System.Windows.Automation.AutomationProperties.SetName(
+                star,
+                star.ToolTip + " · " + t.Name
+            );
             box.Children.Add(pick);
             box.Children.Add(star);
             panel.Children.Add(box);
@@ -210,7 +217,11 @@ internal static partial class Desktop
         Text(
             "Results",
             panel.Children.Count == 0
-                ? "No games here. Try another name or clear the filters."
+                ? (
+                    !Title.All.Any(t => t.Installed)
+                        ? "No games found. Use Add game to choose a local executable."
+                        : "No matches. Clear filters or try another name."
+                )
                 : panel.Children.Count
                     + (panel.Children.Count == 1 ? " game" : " games")
                     + "   ·   Type to search, then choose a game to see launch options."

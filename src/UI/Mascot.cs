@@ -15,6 +15,7 @@ internal static class Mascot
     static readonly string[] files = ["calm", "wonder", "stress", "blown"];
     public static readonly string[] States = ["Calm", "Curious", "Under load", "Mind blown"];
     static readonly Dictionary<int, Icon> icons = new();
+    static readonly Dictionary<int, BitmapImage> pictures = new();
 
     static Stream Resource(int index, string extension) =>
         typeof(Mascot).Assembly.GetManifestResourceStream(files[index] + extension);
@@ -32,6 +33,8 @@ internal static class Mascot
 
     public static BitmapImage ImageFor(int index)
     {
+        if (pictures.TryGetValue(index, out var cached))
+            return cached;
         using var stream = Resource(index, ".png");
         var image = new BitmapImage();
         image.BeginInit();
@@ -39,7 +42,7 @@ internal static class Mascot
         image.StreamSource = stream;
         image.EndInit();
         image.Freeze();
-        return image;
+        return pictures[index] = image;
     }
 }
 
@@ -52,7 +55,7 @@ internal static partial class Desktop
 
     static void UpdateMood()
     {
-        int level = Pressure.Level(data);
+        var (level, reason) = Pressure.Describe(data);
         if (level == candidate)
             repeat++;
         else
@@ -61,11 +64,15 @@ internal static partial class Desktop
             repeat = 1;
         }
         // Require two consecutive samples so the tray icon does not flicker.
-        if (previous == level || previous >= 0 && repeat < 2)
+        if (previous >= 0 && previous != level && repeat < 2)
+            return;
+        Text("LoadReason", reason);
+        tray.Text = "KVO STAVA · " + Mascot.States[level] + " · " + reason;
+        if (previous == level)
             return;
         previous = level;
         tray.Icon = Mascot.IconFor(level);
-        tray.Text = "KVO STAVA · " + Mascot.States[level];
+
         var picture = Mascot.ImageFor(level);
         Control<Image>("Mascot").Source =
             WidgetControl<Image>("TinyMascot").Source =

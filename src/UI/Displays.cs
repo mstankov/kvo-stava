@@ -21,23 +21,70 @@ internal static partial class Desktop
     static EventWaitHandle show,
         stop;
 
-    static string[] lines() => File.ReadAllLines(schedule);
+    static readonly string[] defaults =
+    [
+        "07:00 Morning",
+        "12:00 Afternoon",
+        "18:00 Evening",
+        "23:00 Night",
+    ];
+    static string[] periods = defaults;
+
+    static string[] lines() => periods.ToArray();
+
+    static bool ValidSchedule(string[] rows)
+    {
+        if (rows.Length != 4)
+            return false;
+        int previousTime = -1;
+        HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in rows)
+        {
+            var parts = row.Split(' ');
+            if (
+                parts.Length != 2
+                || string.IsNullOrWhiteSpace(parts[1])
+                || !names.Add(parts[1])
+                || !TimeSpan.TryParseExact(
+                    parts[0],
+                    @"hh\:mm",
+                    CultureInfo.InvariantCulture,
+                    out var time
+                )
+                || time.TotalMinutes <= previousTime
+            )
+                return false;
+            previousTime = (int)time.TotalMinutes;
+        }
+        return true;
+    }
 
     static void SetupDisplays()
     {
-        if (!File.Exists(schedule))
-            File.WriteAllLines(
-                schedule,
-                ["07:00 Morning", "12:00 Afternoon", "18:00 Evening", "23:00 Night"]
-            );
         try
         {
+            if (!File.Exists(schedule))
+                File.WriteAllLines(schedule, defaults);
+            var saved = File.ReadAllLines(schedule);
+            if (!ValidSchedule(saved))
+            {
+                File.Copy(schedule, schedule + "." + DateTime.UtcNow.Ticks + ".bak");
+                File.WriteAllLines(schedule, defaults);
+                paused = true;
+                Notify(
+                    "Schedule damaged. A backup was kept. Review Displays and choose Automatic when ready."
+                );
+            }
+            else
+                periods = saved;
             brightness.Load();
         }
-        catch (Exception e) when (e is IOException or System.Text.Json.JsonException)
+        catch (Exception e)
+            when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
-            Notify("Check saved brightness profiles.");
             paused = true;
+            Notify("Brightness paused. Check your saved display settings.");
+            Log(e.Message);
         }
     }
 
@@ -94,14 +141,27 @@ internal static partial class Desktop
             toggle.Click += (s, e) =>
                 Safe(() =>
                 {
+                    if (PeriodDirty() && !ResolveEdits())
+                        return;
                     if (profile?.Enabled == true)
                     {
                         profile.Enabled = false;
-                        brightness.Save();
+                        try
+                        {
+                            brightness.Save();
+                        }
+                        catch
+                        {
+                            profile.Enabled = true;
+                            throw;
+                        }
                     }
                     else
                         brightness.Probe(screen);
+                    lastMinute = -1;
                     RenderScreens();
+                    Refresh();
+                    PaintWidget();
                     Notify("Brightness controls updated. Edit a period and save to apply.");
                 });
             if (profile?.Enabled != true)
@@ -132,14 +192,39 @@ internal static partial class Desktop
         var now = DateTime.Now;
         var period = Period(now.Hour * 60 + now.Minute, out var label, out var elapsed);
 
-        status = label + "  " + brightness.Apply(period, elapsed, gameId: running?.ID);
+        status = label;
+        if (
+            !force
+            && lastMinute == now.Hour * 60 + now.Minute
+            && lastGame == running?.ID
+            && displayIssue == ""
+        )
+            return;
+        displayIssue = brightness.Apply(period, elapsed, gameId: running?.ID, force: force);
+        lastMinute = now.Hour * 60 + now.Minute;
+        lastGame = running?.ID;
     }
+
+    static string displayIssue = "",
+        lastGame;
+    static int lastMinute = -1;
 
     static void Restore()
     {
         var error = brightness.Apply(0, 0, true);
         if (error.Length > 0)
-            Log(error);
+            error = brightness.Apply(0, 0, true);
+        if (error.Length > 0)
+        {
+            Log("Display restore · " + error);
+            if (!testing && alerts)
+                tray.ShowBalloonTip(
+                    4500,
+                    "Display restore incomplete",
+                    error,
+                    System.Windows.Forms.ToolTipIcon.Warning
+                );
+        }
         Quit();
     }
 

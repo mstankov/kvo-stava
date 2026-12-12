@@ -208,10 +208,10 @@ partial class Meter
     {
         var a = history.ToArray();
         var x = (Meter)a.Last().MemberwiseClone();
+        x.CPU = (int)a.Average(v => v.CPU);
         if (a.All(v => v.Valid))
         {
             x.GPU = (int)a.Average(v => v.GPU);
-            x.CPU = (int)a.Average(v => v.CPU);
             x.Free = Math.Min(x.Free, a.Average(v => v.Free));
         }
         return x;
