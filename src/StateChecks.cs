@@ -184,6 +184,10 @@ internal static partial class Desktop
         check(Control<TextBlock>("Core").Text.Contains("GPU —"), "GPU unavailable");
         RecordChart();
         check(gpus.Count == 0, "no fake GPU line");
+        check(
+            overviewDials[2].ToolTip.ToString().Contains("unavailable"),
+            "no invented VRAM capacity"
+        );
         previous = -1;
         UpdateMood();
         check(previous == 0, "initial mood");

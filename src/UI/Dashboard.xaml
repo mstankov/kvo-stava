@@ -520,26 +520,87 @@
                   </TextBlock>
                 </DockPanel>
                 <UniformGrid Rows="1" Margin="-3,5">
-                  <StackPanel>
-                    <TextBlock Style="{StaticResource Label}" Foreground="{DynamicResource Accent}">
-                      GPU
-                    </TextBlock><TextBlock Name="GPU" Style="{StaticResource Number}" />
-                  </StackPanel><StackPanel>
-                    <TextBlock
-                      Style="{StaticResource Label}"
-                      Foreground="{DynamicResource Secondary}"
-                    >
-                      CPU
-                    </TextBlock><TextBlock Name="CPU" Style="{StaticResource Number}" />
-                  </StackPanel><StackPanel>
-                    <TextBlock Style="{StaticResource Label}" Foreground="#ABB5C9">
-                      FREE VRAM
-                    </TextBlock><TextBlock Name="VRAM" Style="{StaticResource Number}" />
-                  </StackPanel><StackPanel>
-                    <TextBlock Style="{StaticResource Label}" Foreground="#ABB5C9">
-                      FREE RAM
-                    </TextBlock><TextBlock Name="Memory" Style="{StaticResource Number}" />
-                  </StackPanel>
+                  <DockPanel Margin="0,0,8,2" VerticalAlignment="Center">
+                    <Border
+                      Name="Dial0"
+                      Width="48"
+                      Height="48"
+                      Margin="0,3,10,0"
+                      ToolTip="GPU utilization"
+                    /><StackPanel VerticalAlignment="Center">
+                      <TextBlock
+                        FontWeight="SemiBold"
+                        Foreground="{DynamicResource Accent}"
+                        FontSize="12"
+                      >
+                        GPU
+                      </TextBlock><Viewbox
+                        StretchDirection="DownOnly"
+                        HorizontalAlignment="Left"
+                        Height="30"
+                      >
+                        <TextBlock Name="GPU" FontSize="22" FontWeight="SemiBold" />
+                      </Viewbox>
+                    </StackPanel>
+                  </DockPanel><DockPanel Margin="0,0,8,2" VerticalAlignment="Center">
+                    <Border
+                      Name="Dial1"
+                      Width="48"
+                      Height="48"
+                      Margin="0,3,10,0"
+                      ToolTip="CPU utilization"
+                    /><StackPanel VerticalAlignment="Center">
+                      <TextBlock
+                        FontWeight="SemiBold"
+                        Foreground="{DynamicResource Secondary}"
+                        FontSize="12"
+                      >
+                        CPU
+                      </TextBlock><Viewbox
+                        StretchDirection="DownOnly"
+                        HorizontalAlignment="Left"
+                        Height="30"
+                      >
+                        <TextBlock Name="CPU" FontSize="22" FontWeight="SemiBold" />
+                      </Viewbox>
+                    </StackPanel>
+                  </DockPanel><DockPanel Margin="0,0,8,2" VerticalAlignment="Center">
+                    <Border
+                      Name="Dial2"
+                      Width="48"
+                      Height="48"
+                      Margin="0,3,10,0"
+                      ToolTip="Free video memory"
+                    /><StackPanel VerticalAlignment="Center">
+                      <TextBlock FontWeight="SemiBold" Foreground="Wheat" FontSize="12">
+                        FREE VRAM
+                      </TextBlock><Viewbox
+                        StretchDirection="DownOnly"
+                        HorizontalAlignment="Left"
+                        Height="30"
+                      >
+                        <TextBlock Name="VRAM" FontSize="22" FontWeight="SemiBold" />
+                      </Viewbox>
+                    </StackPanel>
+                  </DockPanel><DockPanel Margin="0,0,8,2" VerticalAlignment="Center">
+                    <Border
+                      Name="Dial3"
+                      Width="48"
+                      Height="48"
+                      Margin="0,3,10,0"
+                      ToolTip="Free system memory"
+                    /><StackPanel VerticalAlignment="Center">
+                      <TextBlock FontWeight="SemiBold" Foreground="LightSkyBlue" FontSize="12">
+                        FREE RAM
+                      </TextBlock><Viewbox
+                        StretchDirection="DownOnly"
+                        HorizontalAlignment="Left"
+                        Height="30"
+                      >
+                        <TextBlock Name="Memory" FontSize="22" FontWeight="SemiBold" />
+                      </Viewbox>
+                    </StackPanel>
+                  </DockPanel>
                 </UniformGrid>
                 <Grid>
                   <Grid.ColumnDefinitions>

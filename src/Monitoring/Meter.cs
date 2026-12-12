@@ -57,6 +57,7 @@ partial class Meter
         Watts;
     public double Free,
         Ram,
+        TotalRam,
         Capacity;
     public bool Valid;
 
@@ -126,7 +127,10 @@ partial class Meter
         var bytes = new byte[64];
         bytes[0] = 64;
         if (GlobalMemoryStatusEx(bytes))
+        {
             x.Ram = BitConverter.ToUInt64(bytes, 16) / 1073741824.0;
+            x.TotalRam = BitConverter.ToUInt64(bytes, 8) / 1073741824.0;
+        }
         try
         {
             if (handle == IntPtr.Zero)

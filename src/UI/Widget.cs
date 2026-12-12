@@ -92,6 +92,7 @@ internal static partial class Desktop
     {
         if (widget == null || !widget.IsVisible)
             return;
+        PaintDials(smallDials);
         Write("WG", data.Valid ? data.GPU + "%" : "—");
         Write("WC", samples.Count > 1 ? data.CPU + "%" : "…");
         Write("WM", data.Valid ? data.Free.ToString("0.0") + " GiB" : "—");

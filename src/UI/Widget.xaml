@@ -152,25 +152,73 @@
             </TextBlock>
           </DockPanel>
         </DockPanel>
-        <UniformGrid Grid.Row="1" Rows="1">
-          <StackPanel>
-            <TextBlock Style="{StaticResource Small}" Foreground="{DynamicResource Accent}">
-              GPU
-            </TextBlock><TextBlock Name="WG" Style="{StaticResource Value}" />
-          </StackPanel>
-          <StackPanel>
-            <TextBlock Style="{StaticResource Small}" Foreground="{DynamicResource Secondary}">
-              CPU
-            </TextBlock><TextBlock Name="WC" Style="{StaticResource Value}" />
-          </StackPanel>
-          <StackPanel>
-            <TextBlock Style="{StaticResource Small}">VRAM FREE</TextBlock><TextBlock
-              Name="WM"
-              Style="{StaticResource Value}"
-              FontSize="19"
-            />
-          </StackPanel>
-        </UniformGrid>
+        <Grid Grid.Row="1">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition /><ColumnDefinition /><ColumnDefinition Width="1.25*" />
+          </Grid.ColumnDefinitions><DockPanel
+            Grid.Column="0"
+            Margin="0,0,2,5"
+            VerticalAlignment="Center"
+          >
+            <Border
+              Name="SmallDial0"
+              Width="33"
+              Height="33"
+              Margin="0,3,5,0"
+              ToolTip="GPU utilization"
+            /><StackPanel VerticalAlignment="Center">
+              <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource Accent}" FontSize="10">
+                GPU
+              </TextBlock><Viewbox
+                StretchDirection="DownOnly"
+                HorizontalAlignment="Left"
+                Height="23"
+              >
+                <TextBlock Name="WG" FontSize="19" FontWeight="SemiBold" />
+              </Viewbox>
+            </StackPanel>
+          </DockPanel><DockPanel Grid.Column="1" Margin="0,0,2,5" VerticalAlignment="Center">
+            <Border
+              Name="SmallDial1"
+              Width="33"
+              Height="33"
+              Margin="0,3,5,0"
+              ToolTip="CPU utilization"
+            /><StackPanel VerticalAlignment="Center">
+              <TextBlock
+                FontWeight="SemiBold"
+                Foreground="{DynamicResource Secondary}"
+                FontSize="10"
+              >
+                CPU
+              </TextBlock><Viewbox
+                StretchDirection="DownOnly"
+                HorizontalAlignment="Left"
+                Height="23"
+              >
+                <TextBlock Name="WC" FontSize="19" FontWeight="SemiBold" />
+              </Viewbox>
+            </StackPanel>
+          </DockPanel><DockPanel Grid.Column="2" Margin="0,0,2,5" VerticalAlignment="Center">
+            <Border
+              Name="SmallDial2"
+              Width="33"
+              Height="33"
+              Margin="0,3,5,0"
+              ToolTip="Free video memory"
+            /><StackPanel VerticalAlignment="Center">
+              <TextBlock FontWeight="SemiBold" Foreground="Wheat" FontSize="10">
+                FREE VRAM
+              </TextBlock><Viewbox
+                StretchDirection="DownOnly"
+                HorizontalAlignment="Left"
+                Height="23"
+              >
+                <TextBlock Name="WM" FontSize="17" FontWeight="SemiBold" />
+              </Viewbox>
+            </StackPanel>
+          </DockPanel>
+        </Grid>
         <DockPanel Grid.Row="2">
           <UniformGrid Name="RankTabs" Rows="1" DockPanel.Dock="Top" /><Grid ClipToBounds="True">
             <ContentControl

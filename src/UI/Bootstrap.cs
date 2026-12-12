@@ -156,6 +156,7 @@ internal static partial class Desktop
             Bind();
             BindWidget();
             BindRanks();
+            BindDials();
             BindAppearance();
             Safe(RestoreLastGame);
             SetupWelcome();

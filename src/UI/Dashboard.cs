@@ -226,6 +226,7 @@ internal static partial class Desktop
     {
         RefreshPerformance();
         mainRanks.Paint(data.Detail);
+        PaintDials(overviewDials);
         if (page == 1 && DateTime.UtcNow >= nextMonitorRead)
             ReadDisplays();
         bool playing = CurrentState is PlayState.Playing or PlayState.External;

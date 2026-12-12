@@ -96,7 +96,7 @@ internal static partial class Desktop
                     : "NEXT LAUNCH CAP"
             );
             Text("Power", GpuDetails(data));
-            Text("Memory", data.Ram.ToString("0.0") + " GiB");
+            Text("Memory", data.TotalRam > 0 ? data.Ram.ToString("0.0") + " GiB" : "—");
             Plot();
         }
         if (page == 1)

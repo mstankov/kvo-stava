@@ -13,6 +13,8 @@ Created by [Martin Stankov](https://stankovsolutions.com) · [MIT](LICENSE) · W
 
 ## See what’s busy
 
+The dials show GPU and CPU utilization, plus the fraction of VRAM and system memory still free. Hover a memory dial to see the total. The widget omits the system RAM dial to fit narrow screens.
+
 Overview and the widget have independent GPU, CPU and VRAM tabs. Expanded views show up to three processes, with fewer rows in compact mode. Hover a row for its process ID. CPU is normalized across logical processors. GPU uses the busiest engine per process, so the percentages need not add up to the device reading. VRAM ranks dedicated allocations across adapters, with bars relative to the largest. Process rankings stay in memory. Protected processes may be omitted or labeled by ID. The widget’s Trend tab shows the last 90 seconds.
 
 Click the portrait or open **Widget & app**. The teal-headset **Gamer** is the default and the app icon. You can also choose Sweaty gamer, Violet, Silver fox or Goth gamer. Selection saves immediately. Each mascot has a distinct color palette. Animations smoothly change the palette on selection and tint only the header as load changes. Disable motion in **Widget & app** or in Windows.
