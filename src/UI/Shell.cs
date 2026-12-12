@@ -69,6 +69,13 @@ internal static partial class Desktop
         }
     }
 
+    static void SwitchState(string name, bool active)
+    {
+        var button = ButtonNamed(name);
+        button.Tag = active ? "On" : "Off";
+        button.Content = button.Tag;
+    }
+
     static void UpdateShell()
     {
         ButtonNamed("Widget").Content =
@@ -135,19 +142,19 @@ internal static partial class Desktop
                 + "% opacity"
         );
         ButtonNamed("Backend").Content =
-            PresentMon.Enabled ? "Frame samples · Disconnect PresentMon"
-            : File.Exists(Timing.Client) ? "FrameView detected · Choose PresentMon instead"
-            : "Connect PresentMon for frame samples…";
-        ButtonNamed("VisibilityToggle").Content = enabled ? "Hide widget" : "Show widget";
-        ButtonNamed("PinWidget").Content = widget.Topmost ? "Unpin widget" : "Always on top";
-        ButtonNamed("FoldWidget").Content = Compact ? "Expand" : "Compact view";
-        ButtonNamed("AlphaWidget").Content = "Opacity  " + opacity + "%";
-        ButtonNamed("Pass").Content = pass ? "Unlock widget" : "Click-through";
+            PresentMon.Enabled ? "Disconnect PresentMon"
+            : File.Exists(Timing.Client) ? "FrameView · Change"
+            : "Connect PresentMon";
+        SwitchState("VisibilityToggle", enabled);
+        SwitchState("PinWidget", widget.Topmost);
+        SwitchState("FoldWidget", Compact);
+        SwitchState("Pass", pass);
+        ButtonNamed("AlphaWidget").Content = opacity + "%";
         foreach (var n in new[] { "MoveWidget", "PinWidget", "FoldWidget", "AlphaWidget", "Pass" })
             ButtonNamed(n).IsEnabled = enabled;
         ButtonNamed("MoveWidget").IsEnabled = enabled && Forms.Screen.AllScreens.Length > 1;
-        ButtonNamed("Alerts").Content = alerts ? "Notifications on" : "Notifications off";
-        ButtonNamed("Motion").Content = motion ? "Animations on" : "Animations off";
+        SwitchState("Alerts", alerts);
+        SwitchState("Motion", motion);
         for (int i = 0; i < 3; i++)
             Highlight(new[] { "Adaptive", "Gaming", "WorkMode" }[i], layout == i);
     }

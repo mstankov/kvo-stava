@@ -7,9 +7,17 @@
 
 # KVO STAVA
 
-A Windows gaming companion for people who leave creative work open while they play. See what is using video memory, choose a game profile and keep an eye on load from another screen. The headset guy changes expression with the pressure on your PC.
+A Windows gaming companion for people who leave creative work open while they play. See what is using video memory, choose a game profile and keep an eye on load from another screen. Choose a mascot that reacts to system load.
 
 Created by [Martin Stankov](https://stankovsolutions.com) · [MIT](LICENSE) · Windows x64 preview
+
+## See what’s busy
+
+Overview and the widget have independent GPU, CPU and VRAM tabs. Expanded views show up to three processes, with fewer rows in compact mode. Hover a row for its process ID. CPU is normalized across logical processors. GPU uses the busiest engine per process, so the percentages need not add up to the device reading. VRAM ranks dedicated allocations across adapters, with bars relative to the largest. Process rankings stay in memory. Protected processes may be omitted or labeled by ID. The widget’s Trend tab shows the last 90 seconds.
+
+Click the portrait or open **Widget & app**. Choose Sweaty gamer (default), Violet, Silver fox or Goth gamer. Selection saves immediately. Each mascot has a distinct color palette. Animations smoothly change the palette on selection and tint only the header as load changes. Disable motion in **Widget & app** or in Windows.
+
+If a counter or sign-in setting is restricted, other controls remain available. If Windows blocks the app’s settings folder, check access to `%LOCALAPPDATA%\KvoStava` before restarting. Keep any pending recovery file intact.
 
 ## Start in a minute
 
@@ -22,7 +30,7 @@ Created by [Martin Stankov](https://stankovsolutions.com) · [MIT](LICENSE) · W
 ## What changes on your PC
 
 - **No account, cloud sync or analytics.** Normal use needs no administrator privileges. Sign-in startup, frame tools and display controls are optional. The program does not close editors or inject code into games.
-- **Monitors** start unmanaged. Under Displays, set up each compatible display, select a period, change a slider and save. Automatic blends over 30 minutes. HDR uses SDR white in nits. DDC/CI controls supported SDR monitors. Pause stops writes. Stop managing leaves the current level. A normal exit attempts to restore levels on still-managed displays, preserving manual changes when detected.
+- **Monitors** start unmanaged. Under Displays, set up each compatible display, select a period, change a slider and save. Automatic blends over 30 minutes. HDR uses SDR white in nits. The cards show live readings and the scheduled target separately, refreshing about every 15 seconds while Displays is open. DDC/CI controls compatible external SDR displays, including panels with brightness scales other than 100. If brightness is unavailable, check the monitor’s DDC/CI menu and connection. Laptops, virtual displays, docks and mirrored outputs may lack independent controls. No model list is required. Pause stops writes. Stop managing leaves the current level. A normal exit attempts to restore levels on still-managed displays, preserving manual changes when detected.
 - **Smart Launch** supports recognized settings for Dota 2, Path of Exile 2, Diablo II Resurrected, Diablo IV, World of Warcraft, Cyberpunk 2077 and Euro Truck Simulator 2. File formats and install locations vary. For other recognized games such as World of Warships it can use an existing individual NVIDIA profile. It refuses to overwrite a custom limit. If setup fails, launch unchanged. No resolution changes are forced.
 - **Session safety.** A local recovery record is written before managed changes. Leave KVO STAVA running until the game exits. Allow about 20 seconds for launcher transitions. The countdown shows the remaining grace period. Check Activity for restoration. If restore fails, use **Review recovery → Retry restore** after closing the game. A failure keeps the journal and blocks new managed launches. If the record is damaged, preserve it for troubleshooting. If a launch stalls, cancel it there after confirming the game is closed. Reopen the app after a crash to retry recovery. Never remove the data folder while restoration is pending.
 - **Load and learning.** The mascot reflects the highest observed pressure from CPU, RAM, GPU utilization, temperature and free VRAM. A state change takes two samples. The label under the mascot explains which reading triggered it. The game tier also accounts for the memory needs of each title. GPU saturation alone is common in games. It does not prove a system fault. Auto rechecks at launch. During gameplay it offers advice and leaves the cap fixed. Learning requires consistent, credible samples from more than one session.

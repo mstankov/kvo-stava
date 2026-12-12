@@ -233,7 +233,12 @@ class Session
         if (!Active)
             return "No temporary changes";
         var t = Current;
-        if (t.Running())
+        // The isolated INI fixture shares a game ID but never points to its live settings.
+        bool fixture =
+            LocalData.Testing
+            && testFile == Path.Combine(LocalData.Root, "fixture.ini")
+            && t.FileMode;
+        if (!fixture && t.Running())
             throw new IOException("Waiting for game to close");
         var rows = File.ReadAllLines(Pending).Skip(1).Select(l => l.Split('|')).ToArray();
         if (

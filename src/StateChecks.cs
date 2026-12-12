@@ -100,7 +100,33 @@ internal static partial class Desktop
                 && Control<TextBlock>("Cap").Text == "—",
             "external launch"
         );
+        noticeTill = DateTime.MinValue;
+        WidgetPreview("External.png");
+        check(
+            WidgetButton("Go").Visibility == Visibility.Collapsed
+                && WidgetControl<Border>("Chart").Visibility == Visibility.Visible,
+            "external monitoring layout"
+        );
+        widget.Width = 318;
+        widget.Height = 192;
+        var tabs = WidgetControl<System.Windows.Controls.Primitives.UniformGrid>("RankTabs");
+        ((Button)tabs.Children[1]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        WidgetPreview("Compact.png");
+        check(widgetRanks.Index == 1 && mainRanks.Index == 0, "independent CPU tab");
+        widget.Width = 368;
+        widget.Height = 432;
         running = null;
+        WidgetPreview("Ready.png");
+        widget.Width = 505;
+        widget.Height = 567;
+        widget.Topmost = true;
+        WidgetPreview("Philips.png");
+        widget.Topmost = false;
+        widget.Width = 318;
+        widget.Height = 388;
+        WidgetPreview("Minimum.png");
+        widget.Width = 368;
+        widget.Height = 432;
         tracked = selected;
         seen = false;
         deadline = DateTime.UtcNow.AddMinutes(2);
@@ -179,6 +205,77 @@ internal static partial class Desktop
         check(Pressure.Level(data) == 2, "GPU stress");
         data.GPU = 50;
         check(Pressure.Level(data) == 1, "curious");
+        check(ReadAvatar() == 0, "default gamer");
+        check(
+            Panel.Percentage(128, 255) == 50 && Panel.HardwareLevel(50, 255) == 128,
+            "native DDC scale"
+        );
+        check(Panel.Percentage(30, 100) == 30, "standard DDC scale");
+        int coarse = 25;
+        BrightnessService.SetLevel(
+            new DisplayProfile(),
+            32,
+            false,
+            () => coarse,
+            n => coarse = 30,
+            n => Panel.Percentage(Panel.HardwareLevel(n, 20), 20)
+        );
+        check(coarse == 30, "coarse DDC readback");
+        var accent = Theme.Brush("Accent").Color;
+        Theme.Apply(1, true);
+        Theme.Apply(2, false);
+        check(Theme.Brush("Accent").Color != accent, "switch during transition");
+        Theme.Apply(0, false);
+        for (int i = 0; i < 4; i++)
+        {
+            SelectAvatar(i);
+            check(
+                ReadAvatar() == i
+                    && WidgetControl<Image>("TinyMascot").Source == Mascot.ImageFor(previous, i),
+                "mascot persisted and applied"
+            );
+            for (int j = 0; j < 4; j++)
+                check(
+                    Mascot.IconFor(j).Width == 32 && Mascot.ImageFor(j).PixelWidth == 256,
+                    "portrait and tray icon"
+                );
+        }
+        File.WriteAllText(AvatarFile, "unrecognized");
+        check(ReadAvatar() == 0, "invalid avatar fallback");
+        var ranked = Ranking.Build(
+            new() { [3] = "Game" },
+            new()
+            {
+                [6] = 0,
+                [1] = 9,
+                [2] = 8,
+                [3] = 11,
+                [4] = 9,
+                [5] = double.NaN,
+            }
+        );
+        check(
+            ranked.Rows.Length == 3 && ranked.Rows[0].Name == "Game" && ranked.Rows[2].Pid == 4,
+            "rank and limit with stable ties"
+        );
+        check(
+            Ranking.Failed(new UnauthorizedAccessException()).Status == "Access denied",
+            "restricted counters"
+        );
+        RefreshStartup(() => throw new UnauthorizedAccessException());
+        check(!ButtonNamed("Startup").IsEnabled, "restricted registry");
+        RefreshStartup(() => false);
+        check(ButtonNamed("Startup").IsEnabled, "registry retry");
+        bool blocked = false;
+        try
+        {
+            LocalData.CheckFolder(AvatarFile);
+        }
+        catch (IOException)
+        {
+            blocked = true;
+        }
+        check(blocked, "unusable settings location");
         selected = Title.All[^1];
         Tab(0);
         Tab(3);

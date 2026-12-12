@@ -84,7 +84,7 @@ internal static partial class Desktop
         );
     }
 
-    static Brush fallback = new SolidColorBrush(Color.FromRgb(57, 53, 92));
+    static Brush fallback => Theme.Brush("SelectedFill");
 
     static void Library()
     {
@@ -157,7 +157,7 @@ internal static partial class Desktop
                         : t.FileMode ? "Game settings"
                         : "NVIDIA limit",
                     FontSize = 13,
-                    Foreground = t.Preview ? Brushes.Wheat : Brushes.Aquamarine,
+                    Foreground = t.Preview ? Brushes.Wheat : Theme.Brush("Accent"),
                     Margin = new Thickness(1, 124, 0, 0),
                 }
             );
@@ -181,6 +181,7 @@ internal static partial class Desktop
                 });
             var star = new Button
             {
+                Background = Brushes.Transparent,
                 Content = fav ? "★" : "☆",
                 FontSize = 18,
                 Foreground = Brushes.Wheat,

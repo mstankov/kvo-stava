@@ -116,6 +116,7 @@ internal static partial class Desktop
         host.Children.Clear();
         sliders.Clear();
         var screens = DisplayInventory.Connected();
+        ReadDisplays();
         if (screens.Count == 0)
             host.Children.Add(new TextBlock { Text = "No compatible displays detected." });
         foreach (var screen in screens)
@@ -124,7 +125,14 @@ internal static partial class Desktop
             var row = new DockPanel { Margin = new Thickness(0, 6, 0, 4) };
             var toggle = new Button
             {
-                Content = profile?.Enabled == true ? "Stop managing" : "Set up",
+                Content =
+                    !screen.CanManage ? "Read only"
+                    : profile?.Enabled == true ? "Stop managing"
+                    : "Set up",
+                IsEnabled = screen.CanManage,
+                Background = System.Windows.Media.Brushes.Transparent,
+                Foreground = Theme.Brush("Accent"),
+                FontSize = 13,
                 Width = 142,
             };
             DockPanel.SetDock(toggle, Dock.Right);
@@ -132,7 +140,8 @@ internal static partial class Desktop
             row.Children.Add(
                 new TextBlock
                 {
-                    Text = DisplayInventory.Describe(screen),
+                    Text = (screens.IndexOf(screen) + 1) + "   " + screen.model,
+                    FontWeight = FontWeights.SemiBold,
                     VerticalAlignment = VerticalAlignment.Center,
                     TextWrapping = TextWrapping.Wrap,
                 }
@@ -167,7 +176,12 @@ internal static partial class Desktop
             if (profile?.Enabled != true)
                 continue;
             var line = new DockPanel();
-            var label = new TextBlock { Width = 84 };
+            var label = new TextBlock
+            {
+                Width = 84,
+                Foreground = Theme.Brush("Accent"),
+                FontWeight = FontWeights.SemiBold,
+            };
             line.Children.Add(label);
             var slider = new Slider
             {
@@ -200,6 +214,7 @@ internal static partial class Desktop
             && displayIssue == ""
         )
             return;
+        nextMonitorRead = DateTime.MinValue;
         displayIssue = brightness.Apply(period, elapsed, gameId: running?.ID, force: force);
         lastMinute = now.Hour * 60 + now.Minute;
         lastGame = running?.ID;
@@ -239,7 +254,7 @@ internal static partial class Desktop
     {
         using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(runKey))
         {
-            return k != null && (string)k.GetValue(valueName) == command;
+            return k != null && (k.GetValue(valueName) as string) == command;
         }
     }
 

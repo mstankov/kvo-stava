@@ -164,13 +164,15 @@ internal static partial class Desktop
         if (Compact)
             WidgetControl<Border>("WPicker").Visibility = Visibility.Collapsed;
         double scale = Clamp(
-            Math.Min(widget.Width / 345, (widget.Height - 25) / (Compact ? 170 : 368)),
+            Math.Min(widget.Width / 345, (widget.Height - 25) / (Compact ? 170 : 402)),
             1,
             1.65
         );
         WidgetControl<Grid>("Body").LayoutTransform = new ScaleTransform(scale, scale);
         if (!Compact)
             fullHeight = widget.Height;
+        if (widgetRanks != null && widget.IsVisible)
+            Safe(PaintWidget);
     }
 
     static void Fold()

@@ -14,8 +14,13 @@ internal static class Catalog
     {
         get
         {
-            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam");
-            return key?.GetValue("SteamPath") as string
+            string path = null;
+            TryRead(() =>
+            {
+                using var key = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam");
+                path = key?.GetValue("SteamPath") as string;
+            });
+            return path
                 ?? Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
                     "Steam"
@@ -75,6 +80,7 @@ internal static class Catalog
             when (error
                     is IOException
                         or UnauthorizedAccessException
+                        or System.Security.SecurityException
                         or ArgumentException
                         or JsonException
                         or KeyNotFoundException

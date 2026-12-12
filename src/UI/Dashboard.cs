@@ -132,9 +132,7 @@ internal static partial class Desktop
 
     static void Highlight(string id, bool active)
     {
-        ButtonNamed(id).Background = new SolidColorBrush(
-            active ? Color.FromRgb(87, 75, 147) : Color.FromRgb(35, 41, 57)
-        );
+        ButtonNamed(id).Background = active ? Theme.Brush("SelectedFill") : Brushes.Transparent;
     }
 
     static void Tab(int p)
@@ -166,19 +164,40 @@ internal static partial class Desktop
         if (p == 1 && changed)
             Fill();
         if (p == 3)
-            FillPerformance();
-        if (p == 2)
-            Text("Summary", report.Latest());
-        if (p == 5 || p == 2)
         {
-            ButtonNamed("Startup").Content = Startup()
-                ? "Disable launch at sign-in"
-                : "Launch at sign-in";
-            Control<TextBox>("History").Text = File.Exists(history)
-                ? File.ReadAllText(history)
-                : "Smart Launch sessions will appear here.";
+            FillPerformance();
+            ShowPrimary();
         }
+        if (p == 2)
+        {
+            Text("Summary", "Session summary unavailable.");
+            Safe(() => Text("Summary", report.Latest()));
+            var box = Control<TextBox>("History");
+            box.Text = "Activity unavailable.";
+            Safe(() =>
+                box.Text = File.Exists(history)
+                    ? File.ReadAllText(history)
+                    : "Smart Launch sessions will appear here."
+            );
+        }
+        if (p == 5)
+            RefreshStartup(Startup);
         Refresh();
+    }
+
+    static void RefreshStartup(Func<bool> read)
+    {
+        var start = ButtonNamed("Startup");
+        start.IsEnabled = false;
+        start.ToolTip = "Access to Windows sign-in settings is unavailable.";
+        start.Tag = "Unavailable";
+        start.Content = "Sign-in unavailable";
+        Safe(() =>
+        {
+            SwitchState("Startup", read());
+            start.ToolTip = "Launch automatically at Windows sign-in";
+            start.IsEnabled = true;
+        });
     }
 
     static string ExplainCap(bool locked, int tier)
@@ -206,6 +225,15 @@ internal static partial class Desktop
     static void Refresh()
     {
         RefreshPerformance();
+        mainRanks.Paint(data.Detail);
+        if (page == 1 && DateTime.UtcNow >= nextMonitorRead)
+            ReadDisplays();
+        bool playing = CurrentState is PlayState.Playing or PlayState.External;
+        foreach (string row in new[] { "AutoRow", "LaunchRow", "Method" })
+            Control<FrameworkElement>(row).Visibility = playing
+                ? Visibility.Collapsed
+                : Visibility.Visible;
+        Control<Border>("Poster").Height = playing ? 155 : 262;
         var m = data;
         int tier = overrideMode < 0 ? settings[selected.ID].Tier(m, selected) : overrideMode;
         Text("VRAM", m.Valid ? m.Free.ToString("0.0") + " GiB" : "—");
@@ -292,7 +320,7 @@ internal static partial class Desktop
             Text("CapLabel", "");
         }
         ButtonNamed("Pick").Visibility =
-            state == PlayState.Empty ? Visibility.Collapsed : Visibility.Visible;
+            playing || state == PlayState.Empty ? Visibility.Collapsed : Visibility.Visible;
         var recover = ButtonNamed("Recover");
         recover.Visibility = Session.Active ? Visibility.Visible : Visibility.Collapsed;
         recover.IsEnabled = state is PlayState.Recovery or PlayState.Waiting or PlayState.Closing;
@@ -348,6 +376,11 @@ internal static partial class Desktop
 
     static void Bind()
     {
+        Wire("ReadDisplays", () =>
+        {
+            if (!PeriodDirty() || ResolveEdits())
+                RenderScreens();
+        });
         BindPerformance();
         for (int i = 0; i < tabs.Length; i++)
         {

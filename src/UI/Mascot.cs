@@ -17,11 +17,18 @@ internal static class Mascot
     static readonly Dictionary<int, Icon> icons = new();
     static readonly Dictionary<int, BitmapImage> pictures = new();
 
+    public static readonly string[] Names = ["Sweaty gamer", "Violet", "Silver fox", "Goth gamer"];
+    static readonly string[] prefixes = ["", "violet-", "fox-", "goth-"];
+    public static int Selected { get; set; }
+
     static Stream Resource(int index, string extension) =>
-        typeof(Mascot).Assembly.GetManifestResourceStream(files[index] + extension);
+        typeof(Mascot).Assembly.GetManifestResourceStream(
+            prefixes[index / 4] + files[index % 4] + extension
+        );
 
     public static Icon IconFor(int index)
     {
+        index += 4 * Selected;
         if (!icons.TryGetValue(index, out var icon))
         {
             using var stream = Resource(index, ".ico");
@@ -31,8 +38,9 @@ internal static class Mascot
         return icon;
     }
 
-    public static BitmapImage ImageFor(int index)
+    public static BitmapImage ImageFor(int index, int? set = null)
     {
+        index += 4 * (set ?? Selected);
         if (pictures.TryGetValue(index, out var cached))
             return cached;
         using var stream = Resource(index, ".png");
@@ -71,6 +79,12 @@ internal static partial class Desktop
         if (previous == level)
             return;
         previous = level;
+        ApplyMood(level);
+    }
+
+    static void ApplyMood(int level)
+    {
+        Tint(level);
         tray.Icon = Mascot.IconFor(level);
 
         var picture = Mascot.ImageFor(level);

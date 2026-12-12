@@ -58,7 +58,11 @@ internal static class DisplayInventory
             + " × "
             + p.Height
             + (p.RefreshHz > 0 ? "   ·   " + p.RefreshHz + " Hz" : "")
-            + (p.HDR ? "   ·   HDR" : "   ·   SDR");
+            + (
+                !p.ModeKnown ? ""
+                : p.HDR ? "   ·   HDR"
+                : "   ·   SDR"
+            );
     }
 }
 
@@ -99,6 +103,8 @@ internal sealed class BrightnessService
 
     public DisplayProfile Probe(Panel panel)
     {
+        if (!panel.CanManage)
+            throw new IOException("Monitor has no stable device identity or readable color mode.");
         int current = panel.HDR ? panel.White : panel.Ddc();
         if (current < (panel.HDR ? 80 : 0) || current > (panel.HDR ? 300 : 100))
             throw new IOException("Current brightness is outside supported range.");
@@ -142,7 +148,8 @@ internal sealed class BrightnessService
         int target,
         bool restore,
         Func<int> read,
-        Action<int> write
+        Action<int> write,
+        Func<int, int> normalize = null
     )
     {
         if (restore && !profile.HasBaseline)
@@ -150,6 +157,8 @@ internal sealed class BrightnessService
         if (!restore && profile.Last == target && !profile.Recheck)
             return;
         int before = read();
+        // DDC panels with coarse steps cannot represent every percentage.
+        int expected = normalize?.Invoke(target) ?? target;
         int tolerance = profile.Hdr ? 1 : 0;
         if (restore && (profile.Last == null || Math.Abs(before - profile.Last.Value) > tolerance))
             return;
@@ -158,14 +167,14 @@ internal sealed class BrightnessService
             profile.Original = before;
             profile.HasBaseline = true;
         }
-        if (before != target)
+        if (before != expected)
         {
             write(target);
             profile.Recheck = true;
-            if (Math.Abs(read() - target) > tolerance)
+            if (Math.Abs(read() - expected) > tolerance)
                 throw new IOException("Brightness was not confirmed. Retrying shortly.");
         }
-        profile.Last = target;
+        profile.Last = expected;
         profile.Recheck = false;
     }
 
@@ -200,7 +209,7 @@ internal sealed class BrightnessService
                 var panel = screens.SingleOrDefault(p =>
                     p.Identity == profile.Id && p.HDR == profile.Hdr
                 );
-                if (panel == null)
+                if (panel == null || !panel.CanManage)
                 {
                     profile.Recheck = true;
                     results.Add("Display offline or mode changed");
@@ -226,10 +235,24 @@ internal sealed class BrightnessService
                             panel.SetWhite(target);
                         else
                             panel.Ddc(target);
-                    }
+                    },
+                    n =>
+                        profile.Hdr
+                            ? n
+                            : Panel.Percentage(
+                                Panel.HardwareLevel(n, panel.BrightnessMax),
+                                panel.BrightnessMax
+                            )
                 );
             }
-            catch (Exception e) when (e is IOException or InvalidOperationException)
+            catch (Exception e)
+                when (e
+                        is IOException
+                            or InvalidOperationException
+                            or UnauthorizedAccessException
+                            or System.Security.SecurityException
+                            or System.ComponentModel.Win32Exception
+                )
             {
                 results.Add(e.Message);
             }

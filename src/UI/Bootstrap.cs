@@ -107,8 +107,7 @@ internal static partial class Desktop
             png.Save(f);
     }
 
-    [STAThread]
-    static void Main(string[] args)
+    internal static void Run(string[] args)
     {
         if (args.Contains("/inspect"))
         {
@@ -141,131 +140,138 @@ internal static partial class Desktop
                 }
                 return;
             }
-            try
+            var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            Theme.Apply(0, false);
+            using (
+                var stream = typeof(Desktop).Assembly.GetManifestResourceStream("Dashboard.xaml")
+            )
+                dashboard = (Window)System.Windows.Markup.XamlReader.Load(stream);
+            tray = new Forms.NotifyIcon
             {
-                var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-                using (
-                    var stream = typeof(Desktop).Assembly.GetManifestResourceStream(
-                        "Dashboard.xaml"
-                    )
-                )
-                    dashboard = (Window)System.Windows.Markup.XamlReader.Load(stream);
-                tray = new Forms.NotifyIcon
-                {
-                    Icon = Mascot.IconFor(1),
-                    Text = "KVO STAVA",
-                    Visible = !testing,
-                };
-                SetupDisplays();
-                Bind();
-                BindWidget();
-                Safe(RestoreLastGame);
-                SetupWelcome();
-                Sample();
-                Tab(0);
-                timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
-                if (testing)
-                {
-                    dashboard.ShowActivated = false;
-                    UpdateMood();
-                    for (int i = 0; i < 12; i++)
-                    {
-                        Thread.Sleep(430);
-                        Sample();
-                        RecordChart();
-                    }
-                    dashboard.WindowStartupLocation = WindowStartupLocation.Manual;
-                    dashboard.Left = -9000;
-                    dashboard.Top = -9000;
-                    dashboard.Show();
-                    dashboard.UpdateLayout();
-                    Sample();
-                    Refresh();
-                    Capture("Play");
-                    Tab(4);
-                    Capture("Games");
-                    Tab(5);
-                    Capture("Settings");
-                    Tab(1);
-                    Capture("Screens");
-                    Tab(2);
-                    Capture("Activity");
-                    selected = Title.All[1];
-                    Tab(3);
-                    Capture("Performance");
-                    dashboard.Hide();
-                    WidgetPreview();
-                    RunChecks();
-                    tray.Dispose();
-                    File.WriteAllText(
-                        Path.Combine(AppContext.BaseDirectory, "test-result.log"),
-                        LocalData.Root
-                    );
-                    return;
-                }
-                tray.MouseClick += (s, e) =>
-                {
-                    if (e.Button == Forms.MouseButtons.Left)
-                        Safe(Show);
-                };
-                ResumeSession();
-                Detect();
-                Refresh();
-                if (!testing)
-                    Safe(() => Tick(false));
-                if (enabled)
-                    Safe(Place);
+                Icon = Mascot.IconFor(1),
+                Text = "KVO STAVA",
+                Visible = !testing,
+            };
+            SetupDisplays();
+            Bind();
+            BindWidget();
+            BindRanks();
+            BindAppearance();
+            Safe(RestoreLastGame);
+            SetupWelcome();
+            Sample();
+            Tab(0);
+            timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+            if (testing)
+            {
+                dashboard.ShowActivated = false;
                 UpdateMood();
-                timer.Tick += (s, e) =>
-                    Safe(() =>
-                    {
-                        if (stop.WaitOne(0))
-                        {
-                            if (Session.Active)
-                                Notify("Restore the session before exit.");
-                            else if (!testing)
-                                Restore();
-                            else
-                                Quit();
-                            return;
-                        }
-                        if (show.WaitOne(0))
-                            Show();
-                        Safe(WidgetTick);
-                        if (++ticks % 12 == 0)
-                        {
-                            Sample();
-                            Safe(Detect);
-                            Safe(PerformanceTick);
-                            if (!testing)
-                                Safe(() => Tick(false));
-                            RecordChart();
-                            if (dashboard.IsVisible)
-                                Safe(Refresh);
-                            Safe(PaintWidget);
-                            UpdateMood();
-                        }
-                    });
-                timer.Start();
-                if (args.Contains("/restore") && !Session.Active)
+                for (int i = 0; i < 12; i++)
                 {
-                    Restore();
-                    return;
+                    Thread.Sleep(430);
+                    Sample();
+                    RecordChart();
+                    UpdateMood();
                 }
-                if (!args.Contains("/quiet") && !args.Contains("/startup"))
-                    Safe(Show);
-                app.Run();
-            }
-            catch (Exception e)
-            {
-                Environment.ExitCode = 1;
+                dashboard.WindowStartupLocation = WindowStartupLocation.Manual;
+                dashboard.Left = -9000;
+                dashboard.Top = -9000;
+                dashboard.Show();
+                dashboard.UpdateLayout();
+                Sample();
+                Refresh();
+                Capture("Play");
+                dashboard.Width = 910;
+                Capture("SmallPlay");
+                dashboard.Width = 1120;
+                Tab(4);
+                Capture("Games");
+                Tab(5);
+                Capture("Settings");
+                dashboard.Width = 910;
+                SelectAvatar(1);
+                Capture("Narrow");
+                SelectAvatar(2);
+                Capture("Fox");
+                SelectAvatar(3);
+                Capture("Goth");
+                Control<ScrollViewer>("Scroll").ScrollToBottom();
+                Capture("LowerSettings");
+                SelectAvatar(0);
+                noticeTill = DateTime.MinValue;
+                dashboard.Width = 1120;
+                Tab(1);
+                Capture("Screens");
+                dashboard.Width = 910;
+                Capture("SmallScreens");
+                dashboard.Width = 1120;
+                Tab(2);
+                Capture("Activity");
+                selected = Title.All[1];
+                Tab(3);
+                Capture("Performance");
+                dashboard.Hide();
+                WidgetPreview();
+                RunChecks();
+                tray.Dispose();
                 File.WriteAllText(
-                    Path.Combine(testing ? AppContext.BaseDirectory : LocalData.Root, "Error.log"),
-                    e.ToString()
+                    Path.Combine(AppContext.BaseDirectory, "test-result.log"),
+                    LocalData.Root
                 );
-                if (!testing)
-                    MessageBox.Show(e.Message, "KVO STAVA");
+                return;
             }
+            tray.MouseClick += (s, e) =>
+            {
+                if (e.Button == Forms.MouseButtons.Left)
+                    Safe(Show);
+            };
+            ResumeSession();
+            Safe(Detect);
+            Refresh();
+            if (!testing)
+                Safe(() => Tick(false));
+            if (enabled)
+                Safe(Place);
+            UpdateMood();
+            timer.Tick += (s, e) =>
+                Safe(() =>
+                {
+                    if (stop.WaitOne(0))
+                    {
+                        if (Session.Active)
+                            Notify("Restore the session before exit.");
+                        else if (!testing)
+                            Restore();
+                        else
+                            Quit();
+                        return;
+                    }
+                    if (show.WaitOne(0))
+                        Show();
+                    Safe(WidgetTick);
+                    if (++ticks % 12 == 0)
+                    {
+                        Sample();
+                        Safe(Detect);
+                        Safe(PerformanceTick);
+                        if (!testing)
+                            Safe(() => Tick(false));
+                        RecordChart();
+                        if (dashboard.IsVisible)
+                            Safe(Refresh);
+                        Safe(PaintWidget);
+                        UpdateMood();
+                    }
+                });
+            timer.Start();
+            if (args.Contains("/restore") && !Session.Active)
+            {
+                Restore();
+                return;
+            }
+            if (!args.Contains("/quiet") && !args.Contains("/startup"))
+                Safe(Show);
+            app.Run();
         }
     }
 }

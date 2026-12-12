@@ -60,9 +60,28 @@ partial class Meter
         Capacity;
     public bool Valid;
 
+    static Process[] FindProcesses(string name)
+    {
+        try
+        {
+            return Process.GetProcessesByName(name);
+        }
+        catch (Exception e)
+            when (e
+                    is UnauthorizedAccessException
+                        or System.Security.SecurityException
+                        or System.ComponentModel.Win32Exception
+                        or InvalidOperationException
+            )
+        {
+            System.Diagnostics.Trace.WriteLine(e.Message);
+            return [];
+        }
+    }
+
     public static int Count(string name)
     {
-        var all = Process.GetProcessesByName(name);
+        var all = FindProcesses(name);
         foreach (var p in all)
             p.Dispose();
         return all.Length;
@@ -72,7 +91,7 @@ partial class Meter
     {
         var x = new Meter();
         x.Detail = Workload.Latest;
-        foreach (var p in Process.GetProcessesByName("Unity"))
+        foreach (var p in FindProcesses("Unity"))
             using (p)
             {
                 try

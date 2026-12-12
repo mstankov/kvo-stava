@@ -22,7 +22,7 @@
 >
   <Window.Resources>
     <Style TargetType="Button">
-      <Setter Property="Background" Value="#252C3E" /><Setter
+      <Setter Property="Background" Value="{DynamicResource ControlFill}" /><Setter
         Property="Foreground"
         Value="#D7DFEE"
       /><Setter Property="Height" Value="30" /><Setter
@@ -74,18 +74,25 @@
   <Border
     Name="Shell"
     CornerRadius="13"
-    Background="#11151F"
+    Background="{DynamicResource CanvasBrush}"
     BorderBrush="#414C63"
     BorderThickness="1"
   >
     <Grid>
-      <Grid Name="Body" Margin="14,11,14,12">
+      <Border
+        Name="WidgetGlow"
+        VerticalAlignment="Top"
+        Height="98"
+        CornerRadius="13"
+        IsHitTestVisible="False"
+      /><Grid Name="Body" Margin="14,11,14,12">
         <Grid.RowDefinitions>
           <RowDefinition Height="39" /><RowDefinition Height="49" /><RowDefinition Height="*" /><RowDefinition Height="26" /><RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <DockPanel>
           <Button
             Name="WX"
+            Background="Transparent"
             DockPanel.Dock="Right"
             Content="✕"
             Width="26"
@@ -95,6 +102,7 @@
           />
           <Button
             Name="Fold"
+            Background="Transparent"
             DockPanel.Dock="Right"
             Content="−"
             Width="26"
@@ -107,7 +115,7 @@
             Name="Pin"
             DockPanel.Dock="Right"
             Content="Pin"
-            Width="49"
+            Width="52"
             Height="26"
             Margin="0,0,5,0"
             VerticalAlignment="Top"
@@ -115,6 +123,7 @@
           />
           <Button
             Name="Alpha"
+            Background="Transparent"
             DockPanel.Dock="Right"
             Content="100%"
             Width="44"
@@ -123,30 +132,36 @@
             VerticalAlignment="Top"
             ToolTip="Cycle opacity"
           />
-          <DockPanel
+          <Button
+            Name="WAvatar"
+            Height="32"
+            Background="Transparent"
+            VerticalAlignment="Top"
+            AutomationProperties.Name="Choose mascot"
+            ToolTip="Choose mascot"
+          >
+            <Image Name="TinyMascot" Width="34" Height="34" />
+          </Button><DockPanel
             Name="Grab"
             Background="Transparent"
             Cursor="SizeAll"
             ToolTip="Drag to move · Double click to resize"
           >
-            <Image Name="TinyMascot" Margin="0,0,4,0" Width="30" Height="30" />
-            <TextBlock FontWeight="SemiBold" VerticalAlignment="Center" FontSize="12">
+            <TextBlock FontWeight="SemiBold" VerticalAlignment="Center" FontSize="11">
               KVO STAVA
             </TextBlock>
           </DockPanel>
         </DockPanel>
         <UniformGrid Grid.Row="1" Rows="1">
           <StackPanel>
-            <TextBlock Style="{StaticResource Small}" Foreground="#74E5C5">GPU</TextBlock><TextBlock
-              Name="WG"
-              Style="{StaticResource Value}"
-            />
+            <TextBlock Style="{StaticResource Small}" Foreground="{DynamicResource Accent}">
+              GPU
+            </TextBlock><TextBlock Name="WG" Style="{StaticResource Value}" />
           </StackPanel>
           <StackPanel>
-            <TextBlock Style="{StaticResource Small}" Foreground="#B4A3FF">CPU</TextBlock><TextBlock
-              Name="WC"
-              Style="{StaticResource Value}"
-            />
+            <TextBlock Style="{StaticResource Small}" Foreground="{DynamicResource Secondary}">
+              CPU
+            </TextBlock><TextBlock Name="WC" Style="{StaticResource Value}" />
           </StackPanel>
           <StackPanel>
             <TextBlock Style="{StaticResource Small}">VRAM FREE</TextBlock><TextBlock
@@ -156,33 +171,39 @@
             />
           </StackPanel>
         </UniformGrid>
-        <Border
-          Name="Chart"
-          Grid.Row="2"
-          CornerRadius="7"
-          Background="#1B2131"
-          ClipToBounds="True"
-          Margin="0,3"
-          ToolTip="Last 90 seconds · GPU in mint, CPU in violet · 0 to 100%"
-        >
-          <Grid>
-            <Border BorderThickness="0,1" BorderBrush="#30394F" Margin="0,12" /><Border
-              Height="1"
-              Background="#30394F"
-            /><Polyline
-              Name="LineC"
-              Stroke="#B4A3FF"
-              StrokeThickness="1.7"
-              StrokeLineJoin="Round"
-            /><Polyline
-              Name="LineG"
-              Stroke="#74E5C5"
-              StrokeThickness="1.9"
-              StrokeLineJoin="Round"
-            />
+        <DockPanel Grid.Row="2">
+          <UniformGrid Name="RankTabs" Rows="1" DockPanel.Dock="Top" /><Grid ClipToBounds="True">
+            <ContentControl
+              Name="WidgetRanks"
+              VerticalContentAlignment="Stretch"
+              HorizontalContentAlignment="Stretch"
+            /><Border
+              Name="Chart"
+              CornerRadius="7"
+              Background="{DynamicResource Surface}"
+              ClipToBounds="True"
+              Margin="0,3"
+              ToolTip="Last 90 seconds · GPU in the primary color, CPU in the secondary color · 0 to 100%"
+            >
+              <Grid>
+                <Border BorderThickness="0,1" BorderBrush="#30394F" Margin="0,12" /><Border
+                  Height="1"
+                  Background="#30394F"
+                /><Polyline
+                  Name="LineC"
+                  Stroke="{DynamicResource Secondary}"
+                  StrokeThickness="1.7"
+                  StrokeLineJoin="Round"
+                /><Polyline
+                  Name="LineG"
+                  Stroke="{DynamicResource Accent}"
+                  StrokeThickness="1.9"
+                  StrokeLineJoin="Round"
+                />
+              </Grid>
+            </Border>
           </Grid>
-        </Border>
-        <DockPanel Grid.Row="3" VerticalAlignment="Center">
+        </DockPanel><DockPanel Grid.Row="3" VerticalAlignment="Center">
           <TextBlock
             Name="Thermal"
             DockPanel.Dock="Right"
@@ -196,23 +217,43 @@
           />
         </DockPanel>
         <StackPanel Grid.Row="4" Name="Controls">
-          <Button Name="Choose" Margin="0,6,0,6" Height="33" ToolTip="Choose a game" />
-          <UniformGrid Rows="1">
-            <Button Name="M0" Content="Auto" Margin="0,0,2,0" /><Button
-              Name="M1"
-              Content="Max"
-              Margin="2,0"
-            /><Button Name="M2" Content="Shared" Margin="2,0" /><Button
-              Name="M3"
-              Content="Heavy"
-              Margin="2,0,0,0"
+          <DockPanel Name="PlayingHeader" Margin="0,6,0,3" Visibility="Collapsed">
+            <Button
+              DockPanel.Dock="Right"
+              Name="OpenOverview"
+              Content="Dashboard"
+              Width="92"
+              Margin="6,0,0,0"
+            /><TextBlock
+              Name="PlayingTitle"
+              VerticalAlignment="Center"
+              TextTrimming="CharacterEllipsis"
+              FontWeight="SemiBold"
+              FontSize="16"
             />
-          </UniformGrid>
+          </DockPanel><Button Name="Choose" Margin="0,3,0,4" Height="30" ToolTip="Choose a game" />
+          <Border
+            Name="ModeBand"
+            Background="{DynamicResource Surface}"
+            CornerRadius="9"
+            Padding="3"
+            Margin="0,1"
+          >
+            <UniformGrid Name="WidgetModes" Rows="1">
+              <Button Height="26" Name="M0" Content="Auto" /><Button
+                Name="M1"
+                Content="Max"
+              /><Button Height="26" Name="M2" Content="Shared" /><Button
+                Name="M3"
+                Content="Heavy"
+              />
+            </UniformGrid>
+          </Border>
           <TextBlock
             Name="Predict"
             FontSize="13"
-            Foreground="#8BE6CB"
-            Margin="0,9,0,2"
+            Foreground="{DynamicResource Accent}"
+            Margin="0,5,0,6"
             TextTrimming="CharacterEllipsis"
           />
           <TextBlock
@@ -223,9 +264,10 @@
             TextWrapping="Wrap"
             TextTrimming="CharacterEllipsis"
           />
-          <DockPanel Margin="0,4,0,9">
+          <DockPanel Name="PlayActions" Margin="0,4,0,9">
             <Button
               Name="Full"
+              Background="Transparent"
               Content="Dashboard"
               DockPanel.Dock="Right"
               Width="97"
@@ -235,26 +277,27 @@
               Name="Go"
               Height="33"
               Content="Smart Launch"
-              Background="#83E4C9"
+              Background="{DynamicResource Accent}"
               Foreground="#0C2423"
             />
           </DockPanel>
           <DockPanel Margin="0,0,9,0">
             <Button
               Name="Move"
-              Width="91"
+              Background="Transparent"
+              Width="105"
               Content="Screen  →"
               DockPanel.Dock="Right"
               Margin="6,0,0,0"
               ToolTip="Move to the next monitor"
-            /><Button Name="Light" ToolTip="Choose a brightness profile" />
+            /><Button Name="Light" Background="Transparent" ToolTip="Choose a brightness profile" />
           </DockPanel>
         </StackPanel>
         <Border
           Name="WPicker"
           Grid.Row="1"
           Grid.RowSpan="4"
-          Background="#232939"
+          Background="{DynamicResource ControlFill}"
           Padding="6"
           Visibility="Collapsed"
           CornerRadius="9"

@@ -108,7 +108,7 @@ internal static partial class Desktop
                     ? (
                         Compact && owner != null ? frameLine
                         : tracked != null ? sessionCap + " FPS cap"
-                        : running != null ? "External launch"
+                        : running != null ? (Compact ? running.Name : editors)
                         : "Ready to play"
                     )
                 : editors
@@ -119,14 +119,16 @@ internal static partial class Desktop
                 : SessionMessage(state);
         Graph("LineC", cpus);
         Graph("LineG", gpus);
+        WidgetButton("Move").ToolTip = "Move to the next monitor · " + model;
         WidgetButton("Move").IsEnabled = Forms.Screen.AllScreens.Length > 1;
         WidgetButton("Pin").Content = widget.Topmost ? "Pinned" : "Pin";
-        WidgetButton("Pin").Background = new SolidColorBrush(
-            widget.Topmost ? Color.FromRgb(84, 74, 144) : Color.FromRgb(37, 44, 62)
-        );
+        WidgetButton("Pin").Background = widget.Topmost
+            ? Theme.Brush("SelectedFill")
+            : Brushes.Transparent;
         WidgetButton("Alpha").Content = opacity + "%";
         widget.Opacity = opacity / 100.0;
         var title = tracked ?? running ?? selected;
+        LayoutRanks(state, title.Name);
         WidgetButton("Choose").ToolTip = title.Name;
         var cfg = settings[title.ID];
         int tier = overrideMode < 0 ? cfg.Tier(data, title) : overrideMode;
@@ -141,9 +143,8 @@ internal static partial class Desktop
         {
             var b = WidgetButton("M" + i);
             b.IsEnabled = ready;
-            b.Background = new SolidColorBrush(
-                overrideMode == i - 1 ? Color.FromRgb(84, 74, 144) : Color.FromRgb(37, 44, 62)
-            );
+            b.Background =
+                overrideMode == i - 1 ? Theme.Brush("SelectedFill") : Brushes.Transparent;
         }
         WidgetButton("Go").Content = StateAction(state, title);
         Write(
@@ -299,6 +300,8 @@ internal static partial class Desktop
         {
             rehome = false;
             brightness.Recheck();
+            if (page == 3)
+                ShowPrimary();
             lastMinute = -1;
             if (page == 1 && !PeriodDirty())
                 Safe(RenderScreens);
@@ -365,6 +368,11 @@ internal static partial class Desktop
         });
         On("Fold", Fold);
         On("Full", Show);
+        On("OpenOverview", () =>
+        {
+            Show();
+            Tab(0);
+        });
         On("Move", () =>
         {
             var list = Forms.Screen.AllScreens;
@@ -468,7 +476,7 @@ internal static partial class Desktop
         Microsoft.Win32.SystemEvents.PowerModeChanged += (s, e) => rehome = true;
     }
 
-    static void WidgetPreview()
+    static void WidgetPreview(string file = "Widget-preview.png")
     {
         widget.Left = -8000;
         widget.Top = -8000;
@@ -476,11 +484,17 @@ internal static partial class Desktop
         LayoutHud();
         PaintWidget();
         widget.UpdateLayout();
-        var bitmap = new RenderTargetBitmap(368, 432, 96, 96, PixelFormats.Pbgra32);
+        var bitmap = new RenderTargetBitmap(
+            (int)widget.Width,
+            (int)widget.Height,
+            96,
+            96,
+            PixelFormats.Pbgra32
+        );
         bitmap.Render((Visual)widget.Content);
         var png = new PngBitmapEncoder();
         png.Frames.Add(BitmapFrame.Create(bitmap));
-        using (var f = File.Create(Path.Combine(LocalData.Root, "Widget-preview.png")))
+        using (var f = File.Create(Path.Combine(LocalData.Root, file)))
             png.Save(f);
         widget.Hide();
     }
