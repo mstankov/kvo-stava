@@ -63,6 +63,13 @@ internal static partial class Desktop
         return Math.Max(min, Math.Min(max, x));
     }
 
+    // Round both conversions. Truncating the offset in either direction causes drift on every restart.
+    static int ToPixels(double span, int offset) =>
+        (int)Math.Round(Math.Max(0, span) * offset / 1000);
+
+    static int ToOffset(double span, double pixels) =>
+        (int)Math.Round(Clamp(1000 * pixels / Math.Max(1, span), 0, 1000));
+
     static void Place()
     {
         if (!enabled)
@@ -81,8 +88,8 @@ internal static partial class Desktop
                 sy = transform.M22;
             widget.Width = Clamp(widget.Width, widget.MinWidth, (a.Width - 12) / sx);
             widget.Height = Clamp(widget.Height, widget.MinHeight, (a.Height - 12) / sy);
-            int x = a.Left + (int)(Math.Max(0, a.Width - widget.Width * sx) * offsetX / 1000);
-            int y = a.Top + (int)(Math.Max(0, a.Height - widget.Height * sy) * offsetY / 1000);
+            int x = a.Left + ToPixels(a.Width - widget.Width * sx, offsetX);
+            int y = a.Top + ToPixels(a.Height - widget.Height * sy, offsetY);
             widget.Left = x / sx;
             widget.Top = y / sy;
             if (!widget.IsVisible)
@@ -108,19 +115,13 @@ internal static partial class Desktop
             var a = scr.WorkingArea;
             model = NameFor(scr);
             var trans = PresentationSource.FromVisual(widget).CompositionTarget.TransformToDevice;
-            offsetX = (int)Clamp(
-                1000
-                    * (widget.Left * trans.M11 - a.Left)
-                    / Math.Max(1, a.Width - widget.Width * trans.M11),
-                0,
-                1000
+            offsetX = ToOffset(
+                a.Width - widget.Width * trans.M11,
+                widget.Left * trans.M11 - a.Left
             );
-            offsetY = (int)Clamp(
-                1000
-                    * (widget.Top * trans.M22 - a.Top)
-                    / Math.Max(1, a.Height - widget.Height * trans.M22),
-                0,
-                1000
+            offsetY = ToOffset(
+                a.Height - widget.Height * trans.M22,
+                widget.Top * trans.M22 - a.Top
             );
         }
         var temp = widgetPath + ".tmp";

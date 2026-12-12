@@ -27,6 +27,14 @@ internal static partial class Desktop
             "backup broken settings"
         );
         paused = false;
+        foreach (double span in new[] { 4402.5, 1237.5, 711.25, 0 })
+        {
+            int start = ToPixels(span, 869),
+                pixel = start;
+            for (int i = 0; i < 100; i++)
+                pixel = ToPixels(span, ToOffset(span, pixel));
+            check(pixel == start, "repeat widget positioning");
+        }
         var profile = new DisplayProfile();
         int level = 42,
             writes = 0;
