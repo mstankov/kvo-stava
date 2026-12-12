@@ -7,9 +7,17 @@
 
 # KVO STAVA
 
-A Windows gaming companion for people who leave creative work open while they play. See what is using video memory, choose a game profile and keep an eye on load from another screen. Choose a mascot that reacts to system load.
+**KVO STAVA helps you game with Blender, Unity or other work still open.** Smart Launch checks CPU, GPU and memory use, then suggests a frame cap for supported games. Pin the widget on another screen to see which apps are busy. Schedule brightness for each compatible monitor and choose a mascot that reacts to system load.
 
 Created by [Martin Stankov](https://stankovsolutions.com) · [MIT](LICENSE) · Windows x64 preview
+
+## App preview
+
+[![Smart Launch dashboard beside the expanded process widget and compact trend graph](docs/dashboard.png)](docs/dashboard.png)
+
+[![Display schedules, searchable process table and five selectable mascot themes](docs/controls.png)](docs/controls.png)
+
+*These previews use the Windows app’s controls with a fictional game and sample readings. The FPS value shows the proposed launch limit.*
 
 ## See what’s busy
 
