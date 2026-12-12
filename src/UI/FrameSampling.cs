@@ -108,8 +108,8 @@ internal static partial class Desktop
                         && cfg.Learn
                         && seen
                         && data.Valid
-                        && data.Detail.CreativeGPU is >= 0 and < 15
-                        && data.Detail.CreativeCPU < 18
+                        && data.Detail.BackgroundGPU is >= 0 and < 15
+                        && data.Detail.BackgroundCPU < 18
                     )
                         History.Record(owner, sessionTier, sessionKey, m, sessionCap, data.GPU);
                     if (m.Low < cfg.Min && data.GPU >= 94)
@@ -151,7 +151,7 @@ internal static partial class Desktop
             return;
         var policy = settings[owner.ID];
         bool pressure = (
-            data.Detail.CreativeGPU >= 20 || data.Detail.CreativeCPU >= 20 || data.Temp >= 85
+            data.Detail.BackgroundGPU >= 20 || data.Detail.BackgroundCPU >= 20 || data.Temp >= 85
         );
         if (pressure)
         {
@@ -167,7 +167,7 @@ internal static partial class Desktop
             Coach(
                 data.Temp >= 85
                     ? "GPU temperature elevated. Check cooling or lower the in-game cap."
-                    : "Sustained editor or build load. Check frame pacing before lowering quality.",
+                    : "Sustained background load. Check frame pacing before lowering quality.",
                 true
             );
         if (lowCount == 10 && policy.Protect && advice.Contains("Sustained"))

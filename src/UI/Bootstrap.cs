@@ -90,17 +90,21 @@ internal static partial class Desktop
         Application.Current.Shutdown();
     }
 
-    static void Capture(string name)
+    static void Capture(string name) => CaptureWindow(dashboard, name);
+
+    internal static void CaptureWindow(Window window, string name)
     {
-        dashboard.UpdateLayout();
+        window.UpdateLayout();
+        window.Dispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
+        window.UpdateLayout();
         var bmp = new RenderTargetBitmap(
-            (int)((FrameworkElement)dashboard.Content).ActualWidth,
-            (int)((FrameworkElement)dashboard.Content).ActualHeight,
+            (int)((FrameworkElement)window.Content).ActualWidth,
+            (int)((FrameworkElement)window.Content).ActualHeight,
             96,
             96,
             PixelFormats.Pbgra32
         );
-        bmp.Render((Visual)dashboard.Content);
+        bmp.Render((Visual)window.Content);
         var png = new PngBitmapEncoder();
         png.Frames.Add(BitmapFrame.Create(bmp));
         using (var f = File.Create(Path.Combine(LocalData.Root, name + ".png")))
@@ -182,6 +186,8 @@ internal static partial class Desktop
                 Sample();
                 Refresh();
                 Capture("Play");
+                OpenProcesses(dashboard, 0);
+                processWindow?.Preview();
                 dashboard.Width = 910;
                 Capture("SmallPlay");
                 dashboard.Width = 1120;
@@ -255,6 +261,7 @@ internal static partial class Desktop
                         Sample();
                         Safe(Detect);
                         Safe(PerformanceTick);
+                        Safe(RefreshProcesses);
                         if (!testing)
                             Safe(() => Tick(false));
                         RecordChart();

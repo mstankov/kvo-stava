@@ -115,19 +115,10 @@ internal static partial class Desktop
             );
         }
         if (page == 3)
-            Text("Consumers", data.Detail.Consumers);
-        if (page == 3)
-            Text(
-                "Tasks",
-                "Unity "
-                    + data.Unity
-                    + "     ·     Blender "
-                    + data.Blender
-                    + "     ·     Shader workers "
-                    + data.Builds
-                    + "     ·     "
-                    + data.Detail.Main
-            );
+        {
+            Text("Tasks", data.Detail.Processes.Summary(5));
+            performanceRanks.Paint(data.Detail);
+        }
         if (page != 5)
             return;
         Text(

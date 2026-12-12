@@ -86,12 +86,12 @@ internal static partial class Desktop
         );
         Text(
             "Creative",
-            "Creative apps   "
-                + d.CreativeCPU
+            "Background peaks   "
+                + d.BackgroundCPU
                 + "% CPU   /   "
-                + (d.CreativeGPU < 0 ? "—" : d.CreativeGPU + "%")
+                + (d.BackgroundGPU < 0 ? "—" : d.BackgroundGPU + "%")
                 + " GPU   ·   "
-                + d.Main
+                + d.Processes.Summary(2)
         );
         int suggestion = Learned(t, cfg.Tier(data, t));
         Text(

@@ -247,8 +247,13 @@ internal static partial class Desktop
         }
         File.WriteAllText(AvatarFile, "unrecognized");
         check(ReadAvatar() == 0, "invalid avatar fallback");
-        var ranked = Ranking.Build(
-            new() { [3] = "Game" },
+        var snapshot = ProcessSnapshot.Create(
+            new()
+            {
+                [3] = "Game",
+                [4] = "node",
+                [2] = "NODE",
+            },
             new()
             {
                 [6] = 0,
@@ -257,11 +262,28 @@ internal static partial class Desktop
                 [3] = 11,
                 [4] = 9,
                 [5] = double.NaN,
-            }
+            },
+            new() { [2] = 6, [4] = 10 },
+            new() { [2] = 128, [4] = 512 },
+            new(),
+            ["game"]
+        );
+        OpenProcesses(dashboard, 0);
+        processWindow?.Update(snapshot);
+        check(processWindow != null && processWindow.Check(), "process popup search and reset");
+        var ranked = Ranking.Build(snapshot.Groups, g => g.Cpu, "Idle");
+        check(
+            ranked.Rows.Length == 3
+                && ranked.Rows[0].App.Summary == "Node.js ×2"
+                && ranked.Rows[0].Usage == 17,
+            "group worker CPU"
         );
         check(
-            ranked.Rows.Length == 3 && ranked.Rows[0].Name == "Game" && ranked.Rows[2].Pid == 4,
-            "rank and limit with stable ties"
+            snapshot.Rows.Length == 6
+                && snapshot.Background.Length == 1
+                && snapshot.Background[0].Gpu == 10
+                && snapshot.Background[0].Vram == 640,
+            "exclude game and aggregate workers"
         );
         check(
             Ranking.Failed(new UnauthorizedAccessException()).Status == "Access denied",

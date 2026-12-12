@@ -47,7 +47,15 @@ class Title
 
     public bool Running()
     {
-        return Exe.Any(x => Meter.Count(x) > 0);
+        foreach (var name in Exe)
+        {
+            var matches = Process.GetProcessesByName(name);
+            foreach (var match in matches)
+                match.Dispose();
+            if (matches.Length > 0)
+                return true;
+        }
+        return false;
     }
 
     public bool Installed;

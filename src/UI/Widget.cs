@@ -99,8 +99,7 @@ internal static partial class Desktop
         Write("Thermal", GpuDetails(data));
         var state = CurrentState;
         bool gaming = layout == 1 || (layout == 0 && (tracked != null || running != null));
-        string editors =
-            "Unity " + data.Unity + "   Blender " + data.Blender + "   Shaders " + data.Builds;
+        string activeApps = data.Detail.Processes.Summary(2);
         Write(
             "Work",
             state is PlayState.Closing or PlayState.Recovery or PlayState.Waiting
@@ -109,10 +108,10 @@ internal static partial class Desktop
                     ? (
                         Compact && owner != null ? frameLine
                         : tracked != null ? sessionCap + " FPS cap"
-                        : running != null ? (Compact ? running.Name : editors)
+                        : running != null ? (Compact ? running.Name : activeApps)
                         : "Ready to play"
                     )
-                : editors
+                : activeApps
         );
         WidgetControl<TextBlock>("Work").ToolTip =
             SessionMessage(state) == ""
@@ -192,12 +191,12 @@ internal static partial class Desktop
                     ? SessionMessage(state)
                 : layout == 2 && DateTime.UtcNow >= noticeTill && data.Valid
                     ? (
-                        "Editor CPU "
-                        + data.Detail.CreativeCPU
+                        "Background CPU "
+                        + data.Detail.BackgroundCPU
                         + "%   ·   GPU "
-                        + (data.Detail.CreativeGPU < 0 ? "—" : data.Detail.CreativeGPU + "%")
+                        + (data.Detail.BackgroundGPU < 0 ? "—" : data.Detail.BackgroundGPU + "%")
                         + "   ·   "
-                        + data.Detail.Main
+                        + data.Detail.Processes.Summary(1)
                     )
                 : reason
         );

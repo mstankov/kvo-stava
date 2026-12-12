@@ -49,10 +49,7 @@ partial class Meter
     static IntPtr handle;
     static long idle,
         total;
-    public int Unity,
-        Blender,
-        Builds,
-        GPU,
+    public int GPU,
         CPU,
         Watts;
     public double Free,
@@ -61,58 +58,10 @@ partial class Meter
         Capacity;
     public bool Valid;
 
-    static Process[] FindProcesses(string name)
-    {
-        try
-        {
-            return Process.GetProcessesByName(name);
-        }
-        catch (Exception e)
-            when (e
-                    is UnauthorizedAccessException
-                        or System.Security.SecurityException
-                        or System.ComponentModel.Win32Exception
-                        or InvalidOperationException
-            )
-        {
-            System.Diagnostics.Trace.WriteLine(e.Message);
-            return [];
-        }
-    }
-
-    public static int Count(string name)
-    {
-        var all = FindProcesses(name);
-        foreach (var p in all)
-            p.Dispose();
-        return all.Length;
-    }
-
     public static Meter Sample()
     {
         var x = new Meter();
         x.Detail = Workload.Latest;
-        foreach (var p in FindProcesses("Unity"))
-            using (p)
-            {
-                try
-                {
-                    if (
-                        p.MainWindowHandle != IntPtr.Zero
-                        && p.MainModule.FileName.EndsWith(
-                            @"\Editor\Unity.exe",
-                            StringComparison.OrdinalIgnoreCase
-                        )
-                    )
-                        x.Unity++;
-                }
-                catch (Exception error)
-                {
-                    System.Diagnostics.Trace.WriteLine(error.Message);
-                }
-            }
-        x.Blender = Count("blender");
-        x.Builds = Count("UnityShaderCompiler");
         long i,
             k,
             u;
@@ -185,8 +134,8 @@ partial class Meter
         if (
             Temp >= 80
             || Detail.Hot >= 1
-            || Detail.CreativeGPU >= 18
-            || Detail.CreativeCPU >= 18
+            || Detail.BackgroundGPU >= 18
+            || Detail.BackgroundCPU >= 18
             || GPU >= 25
             || CPU >= 60
             || Free < t.Need + 1
@@ -216,8 +165,8 @@ partial class Meter
             return "GPU temperature is " + Temp + " °C";
         if (Detail.Hot > 0)
             return "Sustained load on logical processors";
-        if (Detail.CreativeGPU >= 18 || Detail.CreativeCPU >= 18)
-            return "Active development workload";
+        if (Detail.BackgroundGPU >= 18 || Detail.BackgroundCPU >= 18)
+            return "Busy background app";
         if (Ram < 8)
             return "Limited system memory";
         if (Free < t.Need + 1)

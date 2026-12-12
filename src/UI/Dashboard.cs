@@ -240,15 +240,7 @@ internal static partial class Desktop
         Text("VRAM", m.Valid ? m.Free.ToString("0.0") + " GiB" : "—");
         Text("GPU", m.Valid ? m.GPU + "%" : "—");
         Text("CPU", samples.Count < 2 ? "…" : m.CPU + "%");
-        Text(
-            "Editors",
-            "Unity   "
-                + m.Unity
-                + "      ·      Blender   "
-                + m.Blender
-                + "      ·      Shader workers   "
-                + m.Builds
-        );
+        Text("Editors", m.Detail.Processes.Summary(3));
         var state = CurrentState;
         Text(
             "Live",

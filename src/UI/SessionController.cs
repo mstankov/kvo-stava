@@ -24,7 +24,7 @@ internal static partial class Desktop
         if ((DateTime.UtcNow - lastSample).TotalMilliseconds < 350)
             return;
         lastSample = DateTime.UtcNow;
-        Workload.Queue();
+        Workload.Queue((tracked ?? running)?.Exe ?? []);
         samples.Enqueue(Meter.Sample());
         while (samples.Count > 4)
             samples.Dequeue();
