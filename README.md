@@ -1,6 +1,6 @@
 <p align="center">
   <img src="src/Assets/calm.png" width="104" alt="Calm">
-  <img src="src/Assets/wonder.png" width="104" alt="Curious">
+  <img src="src/Assets/wonder.png" width="104" alt="Gamer · KVO STAVA app icon">
   <img src="src/Assets/stress.png" width="104" alt="Under load">
   <img src="src/Assets/blown.png" width="104" alt="Mind blown">
 </p>
@@ -15,7 +15,7 @@ Created by [Martin Stankov](https://stankovsolutions.com) · [MIT](LICENSE) · W
 
 Overview and the widget have independent GPU, CPU and VRAM tabs. Expanded views show up to three processes, with fewer rows in compact mode. Hover a row for its process ID. CPU is normalized across logical processors. GPU uses the busiest engine per process, so the percentages need not add up to the device reading. VRAM ranks dedicated allocations across adapters, with bars relative to the largest. Process rankings stay in memory. Protected processes may be omitted or labeled by ID. The widget’s Trend tab shows the last 90 seconds.
 
-Click the portrait or open **Widget & app**. Choose Sweaty gamer (default), Violet, Silver fox or Goth gamer. Selection saves immediately. Each mascot has a distinct color palette. Animations smoothly change the palette on selection and tint only the header as load changes. Disable motion in **Widget & app** or in Windows.
+Click the portrait or open **Widget & app**. The teal-headset **Gamer** is the default and the app icon. You can also choose Sweaty gamer, Violet, Silver fox or Goth gamer. Selection saves immediately. Each mascot has a distinct color palette. Animations smoothly change the palette on selection and tint only the header as load changes. Disable motion in **Widget & app** or in Windows.
 
 If a counter or sign-in setting is restricted, other controls remain available. If Windows blocks the app’s settings folder, check access to `%LOCALAPPDATA%\KvoStava` before restarting. Keep any pending recovery file intact.
 

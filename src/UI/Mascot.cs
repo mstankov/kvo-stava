@@ -17,8 +17,15 @@ internal static class Mascot
     static readonly Dictionary<int, Icon> icons = new();
     static readonly Dictionary<int, BitmapImage> pictures = new();
 
-    public static readonly string[] Names = ["Sweaty gamer", "Violet", "Silver fox", "Goth gamer"];
-    static readonly string[] prefixes = ["", "violet-", "fox-", "goth-"];
+    public static readonly string[] Names =
+    [
+        "Gamer",
+        "Sweaty gamer",
+        "Violet",
+        "Silver fox",
+        "Goth gamer",
+    ];
+    static readonly string[] prefixes = ["", "sweaty-", "violet-", "fox-", "goth-"];
     public static int Selected { get; set; }
 
     static Stream Resource(int index, string extension) =>
@@ -88,10 +95,7 @@ internal static partial class Desktop
         tray.Icon = Mascot.IconFor(level);
 
         var picture = Mascot.ImageFor(level);
-        Control<Image>("Mascot").Source =
-            WidgetControl<Image>("TinyMascot").Source =
-            dashboard.Icon =
-                picture;
+        Control<Image>("Mascot").Source = WidgetControl<Image>("TinyMascot").Source = picture;
         Text("Mood", Mascot.States[level]);
         Fade(Control<Image>("Mascot"));
     }

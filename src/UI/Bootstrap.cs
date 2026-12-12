@@ -189,11 +189,11 @@ internal static partial class Desktop
                 Tab(5);
                 Capture("Settings");
                 dashboard.Width = 910;
-                SelectAvatar(1);
-                Capture("Narrow");
                 SelectAvatar(2);
-                Capture("Fox");
+                Capture("Narrow");
                 SelectAvatar(3);
+                Capture("Fox");
+                SelectAvatar(4);
                 Capture("Goth");
                 Control<ScrollViewer>("Scroll").ScrollToBottom();
                 Capture("LowerSettings");

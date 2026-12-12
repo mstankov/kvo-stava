@@ -226,9 +226,10 @@ internal static partial class Desktop
         Theme.Apply(2, false);
         check(Theme.Brush("Accent").Color != accent, "switch during transition");
         Theme.Apply(0, false);
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < Mascot.Names.Length; i++)
         {
             SelectAvatar(i);
+            check(dashboard.Icon == Mascot.ImageFor(1, 0), "stable app icon");
             check(
                 ReadAvatar() == i
                     && WidgetControl<Image>("TinyMascot").Source == Mascot.ImageFor(previous, i),

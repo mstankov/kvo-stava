@@ -20,6 +20,7 @@ internal static class Theme
     ];
     static readonly string[][] palettes =
     [
+        ["0E1422", "141D30", "1B263B", "25354C", "284F68", "5DE7E2", "B8ACFF"],
         ["10151B", "161E26", "1C2631", "283542", "305664", "7DE7CF", "ACC5FF"],
         ["161020", "201831", "281F3B", "392C50", "60438C", "D3AEFF", "FFAFCF"],
         ["1A1518", "241D22", "30252A", "403039", "78484A", "FFCF94", "FFACB4"],

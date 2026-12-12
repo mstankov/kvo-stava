@@ -59,6 +59,7 @@ internal static partial class Desktop
         Control<Border>("Glow").Background = WidgetControl<Border>("WidgetGlow").Background = glow;
         Safe(() => Mascot.Selected = ReadAvatar());
         Theme.Apply(Mascot.Selected, false);
+        dashboard.Icon = Mascot.ImageFor(1, 0);
         void Open()
         {
             Show();
@@ -77,7 +78,7 @@ internal static partial class Desktop
             {
                 Columns = 2,
                 Rows = 2,
-                Width = 108,
+                Width = 94,
             };
             for (int mood = 0; mood < 4; mood++)
                 previews.Children.Add(
@@ -104,7 +105,7 @@ internal static partial class Desktop
             {
                 Content = body,
                 Margin = new Thickness(4),
-                Height = 172,
+                Height = 154,
                 FontSize = 13,
             };
             System.Windows.Automation.AutomationProperties.SetName(card, Mascot.Names[i]);
