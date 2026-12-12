@@ -333,7 +333,7 @@
           Style="{StaticResource Hint}"
           Margin="0,5,0,0"
         >
-          v0.2.0 · Martin Stankov
+          v0.2.1 · Martin Stankov
         </TextBlock>
       </StackPanel>
     </DockPanel>

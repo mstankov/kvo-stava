@@ -9,7 +9,7 @@
     <Product>KVO STAVA</Product>
     <Authors>Martin Stankov</Authors>
     <Company>Stankov Solutions</Company>
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
     <ApplicationIcon>Assets/wonder.ico</ApplicationIcon>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
