@@ -265,6 +265,7 @@ internal static partial class Desktop
                     {
                         Sample();
                         Safe(Detect);
+                        Safe(CoolingAlert);
                         Safe(PerformanceTick);
                         Safe(RefreshProcesses);
                         if (!testing)

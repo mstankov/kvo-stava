@@ -333,7 +333,7 @@
           Style="{StaticResource Hint}"
           Margin="0,5,0,0"
         >
-          v0.2.1 · Martin Stankov
+          v0.3.0 · Martin Stankov
         </TextBlock>
       </StackPanel>
     </DockPanel>
@@ -510,12 +510,27 @@
             >
               <StackPanel>
                 <DockPanel>
-                  <TextBlock
+                  <Button
+                    Name="PowerAction"
                     DockPanel.Dock="Right"
-                    Name="Power"
-                    Foreground="#FED781"
-                    Margin="0,5"
-                  /><TextBlock FontWeight="SemiBold" FontSize="18" Margin="0,0,0,5">
+                    Height="30"
+                    Background="Transparent"
+                    Margin="4,0,0,0"
+                    Padding="4,0"
+                    ToolTipService.InitialShowDelay="250"
+                  >
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                      <TextBlock
+                        Name="PowerBadge"
+                        FontSize="12"
+                        Margin="0,0,6,0"
+                        FontWeight="SemiBold"
+                        VerticalAlignment="Center"
+                        Visibility="Collapsed"
+                      />
+                      <TextBlock Name="Power" VerticalAlignment="Center" FontSize="14" />
+                    </StackPanel>
+                  </Button><TextBlock FontWeight="SemiBold" FontSize="18" Margin="0,0,0,5">
                     System load
                   </TextBlock>
                 </DockPanel>
@@ -693,6 +708,124 @@
             />
           </StackPanel>
           <StackPanel Name="Perf">
+            <Border
+              Background="{DynamicResource Surface}"
+              CornerRadius="14"
+              Padding="21,15"
+              Margin="0,0,0,14"
+            >
+              <StackPanel>
+                <DockPanel>
+                  <TextBlock
+                    Name="CoolState"
+                    DockPanel.Dock="Right"
+                    FontWeight="SemiBold"
+                    Foreground="{DynamicResource Accent}"
+                    VerticalAlignment="Center"
+                  />
+                  <TextBlock FontWeight="SemiBold" FontSize="18">Cooling</TextBlock>
+                </DockPanel>
+                <TextBlock Name="FanChannels" TextWrapping="Wrap" FontSize="15" Margin="0,8,0,5" />
+                <Expander Name="CoolDetails" Foreground="White">
+                  <Expander.Header>
+                    <TextBlock Foreground="{DynamicResource Accent}">
+                      Cooling history and board sensors
+                    </TextBlock>
+                  </Expander.Header>
+                  <StackPanel Margin="0,8,0,0">
+                    <StackPanel Name="LiveGraph">
+                      <TextBlock
+                        Name="CoolRange"
+                        Style="{StaticResource Hint}"
+                        TextWrapping="Wrap"
+                      />
+                      <Grid
+                        Height="62"
+                        Margin="0,8"
+                        ClipToBounds="True"
+                        Background="{DynamicResource ControlFill}"
+                        Name="CoolGraph"
+                      >
+                        <Polyline Name="CoolTemp" Stroke="#FFCA77" StrokeThickness="2" />
+                        <Polyline
+                          Name="CoolSpeed"
+                          Stroke="{DynamicResource Accent}"
+                          StrokeThickness="2"
+                        />
+                      </Grid>
+                    </StackPanel><StackPanel Name="PowerComparison">
+                      <TextBlock FontWeight="SemiBold">
+                        Average temperature and fastest fan by GPU power
+                      </TextBlock>
+                      <TextBlock
+                        Name="CoolBands"
+                        TextWrapping="Wrap"
+                        Style="{StaticResource Hint}"
+                        Margin="0,3,0,9"
+                      />
+                      <DockPanel Margin="0,0,0,10">
+                        <Button
+                          Name="SaveReference"
+                          Content="Save baseline"
+                          Width="132"
+                          DockPanel.Dock="Right"
+                        />
+                        <TextBlock
+                          Name="Reference"
+                          TextWrapping="Wrap"
+                          VerticalAlignment="Center"
+                          Margin="0,0,10,0"
+                          Foreground="{DynamicResource Accent}"
+                        />
+                      </DockPanel>
+                    </StackPanel><TextBlock
+                      Name="CoolEvents"
+                      TextWrapping="Wrap"
+                      Margin="0,0,0,10"
+                    />
+                    <TextBlock FontWeight="SemiBold" Name="BoardSource" />
+                    <TextBlock
+                      Name="BoardValues"
+                      TextWrapping="Wrap"
+                      Style="{StaticResource Hint}"
+                      Margin="0,4"
+                    />
+                    <Expander
+                      Foreground="White"
+                      Margin="0,8,0,12"
+                      Header="Fan setup guide"
+                      Name="FanGuide"
+                    >
+                      <StackPanel>
+                        <TextBlock
+                          Name="FanTools"
+                          Style="{StaticResource Hint}"
+                          TextWrapping="Wrap"
+                          Margin="0,6"
+                        />
+                        <TextBlock TextWrapping="Wrap">
+                          Identify one group at a time with the controller’s lighting feature. Check airflow arrows on the frame. Choose its role for advice.
+                        </TextBlock>
+                        <WrapPanel Margin="0,8">
+                          <Button Name="GpuIntake" Content="GPU intake" Width="110" /><Button
+                            Name="SharedFans"
+                            Content="Shared airflow"
+                            Margin="6,0"
+                            Width="130"
+                          /><Button Name="Radiator" Content="CPU cooler" Width="110" />
+                        </WrapPanel>
+                        <TextBlock
+                          Name="FanAdvice"
+                          TextWrapping="Wrap"
+                          Foreground="{DynamicResource Accent}"
+                        />
+                      </StackPanel>
+                    </Expander>
+                    <TextBlock Name="CoolLog" TextWrapping="Wrap" Style="{StaticResource Hint}" />
+                  </StackPanel>
+                </Expander>
+              </StackPanel>
+            </Border>
             <Border
               Background="{DynamicResource Surface}"
               CornerRadius="14"
@@ -971,6 +1104,32 @@
             </Border>
           </StackPanel>
           <StackPanel Name="More">
+            <Border
+              Background="{DynamicResource Surface}"
+              CornerRadius="14"
+              Padding="21,15"
+              Margin="0,0,0,14"
+            >
+              <StackPanel>
+                <DockPanel>
+                  <Button
+                    Name="ScanIncidents"
+                    Content="Refresh"
+                    DockPanel.Dock="Right"
+                    Width="100"
+                  />
+                  <TextBlock FontWeight="SemiBold" FontSize="18" VerticalAlignment="Center">
+                    System incidents
+                  </TextBlock>
+                </DockPanel>
+                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,10">
+                  Last 7 days · Up to five Windows events. Restart times mark the next boot. Earlier readings are context only.
+                </TextBlock>
+                <TextBlock Name="IncidentList" TextWrapping="Wrap">
+                  Open Activity to check Windows events.
+                </TextBlock>
+              </StackPanel>
+            </Border>
             <Border
               Background="{DynamicResource Surface}"
               CornerRadius="14"

@@ -95,7 +95,7 @@ internal static partial class Desktop
                     : selected.Preview ? "SUGGESTION"
                     : "NEXT LAUNCH CAP"
             );
-            Text("Power", GpuDetails(data));
+            PaintHealth(ButtonNamed("PowerAction"), Control<TextBlock>("Power"), false);
             Text("Memory", data.TotalRam > 0 ? data.Ram.ToString("0.0") + " GiB" : "—");
             Plot();
         }
@@ -377,6 +377,35 @@ internal static partial class Desktop
         {
             Show();
             Tab(2);
+        });
+        var record = new Forms.ToolStripMenuItem();
+        menu.Opening += (_, _) =>
+            record.Text = DiagnosticsLog.Enabled
+                ? DiagnosticsLog.Error == null
+                    ? "Stop sensor logging"
+                    : "Sensor log error � Stop logging"
+                : "Start local sensor logging";
+        record.Click += (_, _) =>
+            Safe(() =>
+            {
+                if (DiagnosticsLog.Enabled)
+                    DiagnosticsLog.Enable(false);
+                else
+                    Confirm(
+                        "Save hardware readings, game and top background app names locally every 3 seconds? Two rolling files use about 8 MiB. Logging continues until stopped.",
+                        () => DiagnosticsLog.Enable(true)
+                    );
+            });
+        menu.Items.Add(record);
+        add("Open sensor logs", () =>
+        {
+            Directory.CreateDirectory(DiagnosticsLog.Folder);
+            System.Diagnostics.Process.Start(
+                new System.Diagnostics.ProcessStartInfo(DiagnosticsLog.Folder)
+                {
+                    UseShellExecute = true,
+                }
+            );
         });
         add("Restore displays and exit", RequestExit);
         tray.ContextMenuStrip = menu;

@@ -73,15 +73,28 @@ internal sealed partial class ProcessWindow
                 e.Handled = true;
             }
         };
+        SortBy(metric);
+    }
+
+    public void SortBy(int metric)
+    {
+        foreach (var column in table.Columns)
+            column.SortDirection = null;
         var first = table.Columns[
             metric switch
             {
                 0 => 3,
                 2 => 4,
+                3 => 5,
                 _ => 2,
             }
         ];
         first.SortDirection = ListSortDirection.Descending;
+        if (snapshot != null)
+        {
+            query.Clear();
+            Populate(resetScroll: true);
+        }
     }
 
     public void Show(bool testing)
@@ -165,10 +178,12 @@ internal static partial class Desktop
 
     static void RefreshProcesses() => processWindow?.Update(data.Detail.Processes);
 
-    static void OpenProcesses(Window parent, int metric)
+    static void OpenProcesses(Window parent, int metric, bool focusMetric = false)
     {
         Safe(() =>
         {
+            if (focusMetric)
+                processWindow?.SortBy(metric);
             processWindow ??= new ProcessWindow(parent, metric, RefreshProcesses, () =>
                 processWindow = null
             );

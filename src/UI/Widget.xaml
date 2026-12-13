@@ -252,12 +252,27 @@
             </Border>
           </Grid>
         </DockPanel><DockPanel Grid.Row="3" VerticalAlignment="Center">
-          <TextBlock
-            Name="Thermal"
+          <Button
+            Name="ThermalAction"
             DockPanel.Dock="Right"
-            Foreground="#F9D888"
-            FontSize="12"
-          /><TextBlock
+            Height="22"
+            Background="Transparent"
+            Margin="4,0,0,0"
+            Padding="4,0"
+            ToolTipService.InitialShowDelay="250"
+          >
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <TextBlock
+                Name="ThermalBadge"
+                FontSize="12"
+                Margin="0,0,6,0"
+                FontWeight="SemiBold"
+                VerticalAlignment="Center"
+                Visibility="Collapsed"
+              />
+              <TextBlock Name="Thermal" VerticalAlignment="Center" FontSize="12" />
+            </StackPanel>
+          </Button><TextBlock
             Name="Work"
             Foreground="#B0BED2"
             TextTrimming="CharacterEllipsis"

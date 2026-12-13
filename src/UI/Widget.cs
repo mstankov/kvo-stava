@@ -96,7 +96,7 @@ internal static partial class Desktop
         Write("WG", data.Valid ? data.GPU + "%" : "—");
         Write("WC", samples.Count > 1 ? data.CPU + "%" : "…");
         Write("WM", data.Valid ? data.Free.ToString("0.0") + " GiB" : "—");
-        Write("Thermal", GpuDetails(data));
+        PaintHealth(WidgetButton("ThermalAction"), WidgetControl<TextBlock>("Thermal"), true);
         var state = CurrentState;
         bool gaming = layout == 1 || (layout == 0 && (tracked != null || running != null));
         string activeApps = data.Detail.Processes.Summary(2);
@@ -368,6 +368,7 @@ internal static partial class Desktop
         });
         On("Fold", Fold);
         On("Full", Show);
+        On("ThermalAction", () => OpenHealth(WidgetButton("ThermalAction")));
         On("OpenOverview", () =>
         {
             Show();

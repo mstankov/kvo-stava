@@ -8,6 +8,210 @@ namespace KvoStava;
 
 internal static partial class Desktop
 {
+    static void CheckCooling(Action<bool, string> check)
+    {
+        var memory = new MemoryPressure();
+        var time = DateTime.UtcNow;
+        memory.Update(time, 0.2, 16);
+        memory.Update(time.AddSeconds(10), 0.2, 16);
+        check(!memory.Active, "ignore short pressure");
+        memory.Update(time.AddSeconds(15), 0.2, 16);
+        check(memory.Active, "sustained pressure");
+        memory.Update(time.AddSeconds(18), 0.9, 16);
+        check(memory.Active, "memory recovery margin");
+        memory.Update(time.AddSeconds(21), 0, 0);
+        check(!memory.Active, "unknown memory clears");
+        var history = new CoolingHistory();
+        var now = DateTimeOffset.Now;
+        CoolingView Add(
+            int seconds,
+            int temperature,
+            uint? rpm,
+            ulong hardware = 5,
+            ulong software = 0
+        ) =>
+            history.Add(
+                new(
+                    now.AddSeconds(seconds),
+                    temperature,
+                    150,
+                    [new(1, rpm, "Auto"), new(2, 1200, "Auto")],
+                    hardware,
+                    software
+                )
+            );
+        check(Add(0, 43, 0).Warning == null, "idle and counter baseline");
+        check(Add(3, 55, 1200).Events[0].Contains("started"), "fan start");
+        check(Add(6, 66, 0).Events[0].Contains("stopped"), "fan stop");
+        check(Add(9, 72, 0).Warning == null, "spin up grace");
+        check(Add(15, 74, 0).StoppedFan, "rising heat with stopped fan");
+        check(Add(18, 76, null).Warning == null, "unknown RPM");
+        check(Add(21, 70, 1300, 0).Warning == null, "counter reset");
+        var hot = Add(24, 70, 1300, 1);
+        check(hot.Warning != null && hot.Events[0].Contains("Hardware"), "hardware slowdown");
+        check(Add(27, 70, 1350, 1).AlertId == hot.AlertId, "suppress repeat alerts");
+        check(Add(65, 70, 1350, 1).Warning == null, "warning clears");
+        check(Add(68, 70, 1350, 1, 1).Events[0].Contains("Software"), "software slowdown");
+        check(Add(700, 42, 0).History.Length == 1, "discard stale readings");
+        using var sample = System.Text.Json.JsonDocument.Parse(
+            """[{"SensorValues":{"READING_TEMP":[{"ReadingLocationName":"CPU Package","Value":55,"IsValid":1}],"READING_FAN":[{"ReadingLocationName":"CPU_OPT","Value":2870,"IsValid":1}]}}]"""
+        );
+        BoardSensors.Latest = BoardSensors.ParseReport(sample.RootElement, now.AddHours(-2));
+        check(
+            BoardSensors.Latest is { Live: false, Values.Length: 2 },
+            "board snapshot is historical"
+        );
+        var plot = new CoolingHistory();
+        for (int i = 0; i <= 200; i++)
+        {
+            int c = 48 + (int)(14 * Math.Sin(i / 25d));
+            uint rpm = c < 38 ? 0u : (uint)(1000 + c * 10);
+            DiagnosticsLog.Latest = plot.Add(
+                new(
+                    now.AddSeconds(3 * i - 600),
+                    c,
+                    125,
+                    [new(1, rpm, "Auto"), new(2, rpm, "Auto")],
+                    0,
+                    0
+                )
+            );
+        }
+        Tab(3);
+        Control<Expander>("CoolDetails").IsExpanded = true;
+        dashboard.UpdateLayout();
+        PaintCooling();
+        check(Control<TextBlock>("BoardSource").Text.Contains("Snapshot"), "snapshot label");
+        check(
+            Control<System.Windows.Shapes.Polyline>("CoolSpeed").Points.Count == 201,
+            "fan history"
+        );
+        check(Control<TextBlock>("CoolBands").Text.Contains("100–149 W"), "compare similar loads");
+        check(CoolingHistory.PowerBands([]).Contains("Collecting"), "wait for power data");
+        Capture("Cooling");
+        widget.Width = 318;
+        widget.Height = 192;
+        DiagnosticsLog.Latest = hot with
+        {
+            Current = hot.Current with { Time = DateTimeOffset.Now },
+        };
+        WidgetPreview("Heat.png");
+        check(WidgetControl<TextBlock>("ThermalBadge").Text.Contains("Heat"), "thermal badge");
+        check(WidgetControl<TextBlock>("Thermal").Text == "70 °C · 150 W", "retain readings");
+        DiagnosticsLog.Latest = DiagnosticsLog.Latest with
+        {
+            Current = hot.Current with { Time = DateTimeOffset.Now.AddMinutes(-1) },
+        };
+        WidgetPreview("Stale.png");
+        check(
+            WidgetControl<TextBlock>("ThermalBadge").Visibility == Visibility.Collapsed,
+            "stale warning clears"
+        );
+
+        Control<Expander>("CoolDetails").IsExpanded = false;
+        DiagnosticsLog.Latest = null;
+        BoardSensors.Latest = null;
+    }
+
+    static void CheckHardwareHealth(Action<bool, string> check)
+    {
+        var time = DateTimeOffset.Now;
+        var item = new SystemIncident(time, "Restart", true);
+        IncidentReading Prior(int seconds) =>
+            new(time.AddSeconds(-seconds), 60, 120, null, 4, "Game");
+        check(
+            IncidentHistory.Parse("{") == null && IncidentHistory.Parse("null") == null,
+            "incomplete sample"
+        );
+        check(
+            IncidentHistory.Describe(item, [Prior(-1), Prior(301)]).Contains("No nearby"),
+            "ignore stale and future readings"
+        );
+        check(
+            IncidentHistory.Describe(item, [Prior(26), Prior(14)]).Contains("14 s earlier"),
+            "nearest prior reading"
+        );
+        check(
+            IncidentHistory
+                .Describe(item, [Prior(4) with { UptimeSeconds = 9 }])
+                .Contains("No nearby"),
+            "exclude boot readings"
+        );
+        check(
+            IncidentHistory.Scan(() => throw new UnauthorizedAccessException()).Contains("denied"),
+            "system log access denied"
+        );
+        check(IncidentHistory.Scan(() => []).Contains("No matching"), "empty event log");
+        check(IncidentHistory.Scan(() => [item]).Contains("Restart"), "incident list");
+        var rows = new CoolingReading[20];
+        for (int i = 0; i < rows.Length; i++)
+            rows[i] = new(time.AddSeconds(i - 20), 65, 151, [], null, null, "Example");
+        var baseline = new ThermalReference("Example", time, ThermalReference.Group(rows));
+        check(
+            baseline.Bands.Length == 1 && ThermalReference.Group(rows[..19]).Length == 0,
+            "baseline coverage"
+        );
+        check(baseline.Compare("Other", baseline.Bands).Contains("different"), "GPU changed");
+        check(
+            baseline.Compare("Example", [new(150, 70, 25)]).Contains("+5"),
+            "temperature comparison"
+        );
+        check(
+            LaunchConcern(null, false, false) == null
+                && LaunchConcern(null, true, true).Contains("RAM and VRAM"),
+            "launch advice"
+        );
+        var wmi = new BoardSnapshot(time, "Example", [], true, 58);
+        check(BoardSensors.SingleGpuTemperature(wmi, time) == 58, "single provider GPU");
+        check(
+            BoardSensors.SingleGpuTemperature(wmi with { Live = false }, time) == null
+                && BoardSensors.SingleGpuTemperature(wmi, time.AddSeconds(31)) == null,
+            "skip stale or snapshot GPU"
+        );
+        var unavailable = new CoolingHistory().Add(new(time, null, null, [], null, null));
+        DiagnosticsLog.Latest = unavailable;
+        Control<Expander>("CoolDetails").IsExpanded = true;
+        Control<Expander>("FanGuide").IsExpanded = true;
+        PaintCooling();
+        check(!ButtonNamed("SaveReference").IsEnabled && unavailable.Warning == null, "no NVML");
+        File.WriteAllText(ThermalReference.FileName, "{");
+        check(ThermalReference.Load() == null, "corrupt baseline ignored");
+        File.WriteAllText(
+            ThermalReference.FileName,
+            System.Text.Json.JsonSerializer.Serialize(baseline)
+        );
+        check(ThermalReference.Load()?.Bands[0].Count == 20, "baseline persistence");
+        FanAdvice("gpu");
+        check(Control<TextBlock>("FanAdvice").Text.Contains("GPU intake"), "role suggestion");
+        check(
+            Control<StackPanel>("LiveGraph").Visibility == Visibility.Collapsed
+                && Control<StackPanel>("PowerComparison").Visibility == Visibility.Collapsed,
+            "unsupported charts hidden"
+        );
+        Capture("FanGuide");
+        DiagnosticsLog.Latest = null;
+        var reportFixture = new Report();
+        reportFixture.Start();
+        reportFixture.Add(
+            new Meter
+            {
+                CPU = 76,
+                Valid = true,
+                Free = 3,
+                Temp = 67,
+            }
+        );
+        reportFixture.Frame(new Timing { P99 = 33 });
+        reportFixture.Finish("Test", "Done");
+        check(
+            reportFixture.Latest().Contains("67 °C") && reportFixture.Latest().Contains("p99"),
+            "session report"
+        );
+        Tab(2);
+        Text("IncidentList", IncidentHistory.Describe(item, [Prior(30)]));
+        Capture("Incidents");
+    }
+
     static void RunChecks()
     {
         if (!testing)
@@ -168,6 +372,25 @@ internal static partial class Desktop
                 Mascot.IconFor(i).Width > 0 && Mascot.ImageFor(i).PixelWidth == 256,
                 "state image"
             );
+        check(!DiagnosticsLog.Enabled, "sensor logging is opt-in");
+        DiagnosticsLog.Enable(true);
+        var sampleTime = DateTimeOffset.Now;
+        DiagnosticsLog.Write(new Meter(), "Fixture", sampleTime, null, null);
+        DiagnosticsLog.Write(new Meter { Valid = true, GPU = 87 }, null, sampleTime, null, null, 1);
+        string previous = File.ReadAllText(Path.Combine(DiagnosticsLog.Folder, "previous.jsonl"));
+        string latest = File.ReadAllText(Path.Combine(DiagnosticsLog.Folder, "current.jsonl"));
+        check(
+            previous.Contains("Fixture") && previous.Contains("\"GpuPercent\":null"),
+            "missing GPU remains unknown"
+        );
+        check(
+            latest.Contains("\"GpuPercent\":87") && !latest.Contains("Fixture"),
+            "sensor rotation"
+        );
+        DiagnosticsLog.Enable(false);
+        check(!DiagnosticsLog.Enabled, "stop sensor log");
+        CheckCooling(check);
+        CheckHardwareHealth(check);
         var csv = Path.Combine(LocalData.Root, "present.csv");
         using (var writer = new StreamWriter(csv))
         {

@@ -10,6 +10,13 @@ internal sealed class Report
     readonly string path = Path.Combine(LocalData.Root, "sessions.txt");
     DateTime started = DateTime.UtcNow;
     readonly List<double> samples = [];
+    int peakTemp,
+        peakCpu;
+    double peakBackground,
+        worstFrame;
+    string busiest;
+    bool thermal,
+        fan;
     int attempts,
         pressure;
 
@@ -17,11 +24,30 @@ internal sealed class Report
     {
         started = DateTime.UtcNow;
         samples.Clear();
-        attempts = pressure = 0;
+        attempts = pressure = peakTemp = peakCpu = 0;
+        peakBackground = worstFrame = 0;
+        busiest = null;
+        thermal = fan = false;
     }
 
-    public void Add(Meter m)
+    public void Add(Meter m, CoolingView view = null)
     {
+        peakCpu = Math.Max(peakCpu, m.CPU);
+        if (m.Valid)
+            peakTemp = Math.Max(peakTemp, m.Temp);
+        if (view != null && view.Current.Time.UtcDateTime >= started)
+        {
+            fan |= view.StoppedFan;
+            thermal |= view.Warning != null && !view.StoppedFan;
+        }
+        foreach (var app in m.Detail.Processes.Background)
+        {
+            if (app.Cpu > peakBackground && app.Cpu >= 10)
+            {
+                peakBackground = app.Cpu.Value;
+                busiest = app.Label;
+            }
+        }
         if (m.Valid && m.Free < 1)
             pressure++;
     }
@@ -29,6 +55,8 @@ internal sealed class Report
     public void Frame(Timing timing)
     {
         attempts++;
+        if (timing?.P99 > 0)
+            worstFrame = Math.Max(worstFrame, timing.P99);
         if (timing?.Reliable == true)
             samples.Add(timing.Fps);
     }
@@ -47,6 +75,17 @@ internal sealed class Report
         string fps = samples.Count > 0 ? $" · {samples.Average():0} sampled FPS" : "";
         var summary =
             $"{game} · {(DateTime.UtcNow - started).TotalMinutes:0} min · {result} · {confidence} ({samples.Count}/{attempts}){fps}";
+        summary += $" · Peak CPU {peakCpu}%";
+        if (peakTemp > 0)
+            summary += $" · Peak GPU {peakTemp} °C";
+        if (worstFrame > 0)
+            summary += $" · Worst sampled p99 {worstFrame:0.0} ms";
+        if (busiest != null && DiagnosticsLog.Enabled)
+            summary += $" · Background CPU peak {busiest} {peakBackground:0}%";
+        if (thermal)
+            summary += " · Thermal slowdown observed";
+        if (fan)
+            summary += " · Hot GPU fan reported zero RPM";
         if (pressure >= 3)
             summary += " · Under 1 GiB free repeatedly. Check background GPU usage.";
         var rows = File.Exists(path) ? File.ReadAllLines(path) : [];

@@ -32,7 +32,7 @@ internal static partial class Desktop
 
     static void Track()
     {
-        report.Add(data);
+        report.Add(data, FreshCooling());
         if (!data.Valid)
             return;
         countSamples++;
@@ -170,6 +170,7 @@ internal static partial class Desktop
         }
         if (p == 2)
         {
+            ScanIncidents();
             Text("Summary", "Session summary unavailable.");
             Safe(() => Text("Summary", report.Latest()));
             var box = Control<TextBox>("History");
@@ -224,6 +225,7 @@ internal static partial class Desktop
 
     static void Refresh()
     {
+        PaintCooling();
         RefreshPerformance();
         mainRanks.Paint(data.Detail);
         PaintDials(overviewDials);
@@ -429,6 +431,7 @@ internal static partial class Desktop
         });
         BindShell();
         Wire("Pick", () => Tab(4));
+        Wire("PowerAction", () => OpenHealth(ButtonNamed("PowerAction")));
         Wire("Configure", () => Tab(3));
         Wire("Normal", () => LaunchUnchanged(selected));
         Wire("Launch", PrimaryAction);

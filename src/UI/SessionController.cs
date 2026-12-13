@@ -25,7 +25,12 @@ internal static partial class Desktop
             return;
         lastSample = DateTime.UtcNow;
         Workload.Queue((tracked ?? running)?.Exe ?? []);
-        samples.Enqueue(Meter.Sample());
+        var current = Meter.Sample();
+        ramPressure.Update(lastSample, current.Ram, current.TotalRam);
+        vramPressure.Update(lastSample, current.Free, current.Valid ? current.Capacity : 0);
+        samples.Enqueue(current);
+        if (!testing)
+            DiagnosticsLog.Queue(current, (running ?? tracked)?.Name);
         while (samples.Count > 4)
             samples.Dequeue();
         data = Meter.Average(samples);
@@ -91,6 +96,9 @@ internal static partial class Desktop
         Detect();
         if (CurrentState != PlayState.Ready)
             return;
+        Sample();
+        if (!ReadyForLoad(title))
+            return;
         RememberGame(title);
         title.Start();
         Log(title.Name + " · launched unchanged");
@@ -155,6 +163,8 @@ internal static partial class Desktop
                 Thread.Sleep(400);
                 Sample();
             }
+            if (!ReadyForLoad(selected))
+                return;
             var pref = settings[selected.ID];
             sessionAuto = overrideMode < 0;
             sessionTier = sessionAuto ? pref.Tier(data, selected) : overrideMode;

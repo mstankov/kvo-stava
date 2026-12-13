@@ -196,6 +196,15 @@ internal static partial class Desktop
 
     static void BindPerformance()
     {
+        reference = ThermalReference.Load();
+        Wire("SaveReference", SaveReference);
+        Wire("ScanIncidents", ScanIncidents);
+        Wire("GpuIntake", () => FanAdvice("gpu"));
+        Wire("SharedFans", () => FanAdvice("shared"));
+        Wire("Radiator", () => FanAdvice("cpu"));
+        FanAdvice("shared");
+        Control<Expander>("CoolDetails").Expanded += (_, _) => Safe(PaintCooling);
+        Control<Grid>("CoolGraph").SizeChanged += (_, _) => Safe(PaintCooling);
         foreach (string id in new[] { "Ceiling", "Floor" })
             Control<Slider>(id).ValueChanged += (s, e) => Levels();
         Control<CheckBox>("Measure").Click += (s, e) => RefreshPerformance();
