@@ -68,14 +68,15 @@ internal static partial class Desktop
 
     static void PaintCooling()
     {
-        if (page != 3)
+        if (page != 6)
             return;
         var view = FreshCooling();
         Text(
             "CoolState",
             view?.Warning != null ? $"Check cooling · {HealthReading(view)}"
                 : view?.Current.Celsius is int t ? $"{t} °C"
-                : "GPU unavailable"
+                : data.GpuTemperature is int current ? $"{current} °C"
+                : "Temperature unavailable"
         );
         var status = Control<TextBlock>("CoolState");
         if (view?.Warning != null)

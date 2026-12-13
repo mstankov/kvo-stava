@@ -44,7 +44,7 @@ internal static partial class Desktop
         state switch
         {
             PlayState.Empty => "Add game",
-            PlayState.Ready => title.Preview ? "Open launcher" : "Smart Launch",
+            PlayState.Ready => LauncherOnly(title) ? "Open launcher" : "Smart Launch",
             PlayState.Preparing => "Preparing…",
             PlayState.Waiting => "Waiting…",
             PlayState.Playing => "Playing",
@@ -56,9 +56,9 @@ internal static partial class Desktop
     static string SessionMessage(PlayState state) =>
         state switch
         {
-            PlayState.Recovery => recoveryError ?? "Open Activity to restore temporary settings.",
+            PlayState.Recovery => recoveryError ?? "Open History to restore temporary settings.",
             PlayState.Waiting =>
-                $"Waiting for {tracked.Name} · {Math.Max(0, (int)Math.Ceiling((deadline - DateTime.UtcNow).TotalSeconds))}s left · Cancel in Activity",
+                $"Waiting for {tracked.Name} · {Math.Max(0, (int)Math.Ceiling((deadline - DateTime.UtcNow).TotalSeconds))}s left · Cancel in History",
             PlayState.Closing =>
                 $"Game closed · restoring in {Math.Clamp((int)Math.Ceiling((missingSince.AddSeconds(20) - DateTime.UtcNow).TotalSeconds), 0, 20)}s unless it reopens.",
             PlayState.Playing => $"{tracked.Name} · {sessionCap} FPS cap · Restores after exit",
@@ -95,7 +95,7 @@ internal static partial class Desktop
             tray.ShowBalloonTip(
                 5000,
                 "KVO STAVA · Restore pending",
-                "Review Activity before starting another game.",
+                "Review History before starting another game.",
                 System.Windows.Forms.ToolTipIcon.Warning
             );
     }
@@ -152,10 +152,10 @@ internal static partial class Desktop
 
     static string GpuDetails(Meter value)
     {
-        if (!value.Valid)
+        if (!value.Valid && value.GpuTemperature == null && value.GpuPower == null)
             return "GPU sensors unavailable";
         string temperature = value.Temp > 0 ? value.Temp + " °C" : "";
-        string power = value.Watts > 0 ? value.Watts + " W" : "";
+        string power = value.GpuPower is int watts ? watts + " W" : "";
         if (temperature == "" && power == "")
             return "GPU " + value.GPU + "%";
         return temperature != "" && power != "" ? temperature + " · " + power : temperature + power;

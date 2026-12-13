@@ -106,7 +106,50 @@ internal sealed class LoadDial : FrameworkElement
 internal static partial class Desktop
 {
     static readonly LoadDial[] overviewDials = new LoadDial[4],
-        smallDials = new LoadDial[3];
+        smallDials = new LoadDial[4];
+
+    static readonly ScaleTransform[] levelBars = new ScaleTransform[4];
+
+    static void BindLevelBar(int i, Brush color)
+    {
+        var card = WidgetControl<Border>("Metric" + i);
+        var readings = card.Child;
+        card.Child = null;
+        var grid = new Grid();
+        grid.Children.Add(readings);
+        levelBars[i] = new ScaleTransform(0, 1);
+        var bar = new Border
+        {
+            Background = color,
+            CornerRadius = new CornerRadius(1),
+            RenderTransform = levelBars[i],
+        };
+        grid.Children.Add(
+            new Border
+            {
+                Height = 2,
+                Margin = new Thickness(5, 0, 5, -2),
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Background = Theme.Brush("ControlFill"),
+                IsHitTestVisible = false,
+                Child = bar,
+            }
+        );
+        card.Child = grid;
+    }
+
+    static void UpdateLevel(int index, double fraction)
+    {
+        var bar = levelBars[index];
+        double target = double.IsFinite(fraction) ? Math.Clamp(fraction, 0, 1) : 0;
+        var previous = bar.ScaleX;
+        if (previous == target)
+            return;
+        bar.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        bar.ScaleX = target;
+        if (CanAnimate && fraction >= 0)
+            bar.BeginAnimation(ScaleTransform.ScaleXProperty, Ease(previous, target, 260));
+    }
 
     static void BindDials()
     {
@@ -119,12 +162,12 @@ internal static partial class Desktop
         ];
         for (int i = 0; i < 4; i++)
         {
+            BindLevelBar(i, colors[i]);
             Control<Border>("Dial" + i).Child = overviewDials[i] = new LoadDial(i, colors[i]);
-            if (i < 3)
-                WidgetControl<Border>("SmallDial" + i).Child = smallDials[i] = new LoadDial(
-                    i,
-                    colors[i]
-                );
+            WidgetControl<Border>("SmallDial" + i).Child = smallDials[i] = new LoadDial(
+                i,
+                colors[i]
+            );
         }
     }
 
@@ -132,21 +175,17 @@ internal static partial class Desktop
     {
         if (dials[0] == null)
             return;
-        bool animate = motion && !testing && SystemParameters.ClientAreaAnimation;
+        bool animate = CanAnimate;
         dials[0].Set(data.Valid ? data.GPU / 100d : -1, animate);
-        dials[1].Set(samples.Count > 1 ? data.CPU / 100d : -1, animate);
-        dials[2].Set(data.Valid && data.Capacity > 0 ? data.Free / data.Capacity : -1, animate);
-        dials[2].ToolTip =
-            data.Valid && data.Capacity > 0
-                ? $"{data.Free:0.0} of {data.Capacity:0.0} GiB free"
-                : "Video memory unavailable";
-        if (dials.Length == 4)
-        {
-            dials[3].Set(data.TotalRam > 0 ? data.Ram / data.TotalRam : -1, animate);
-            dials[3].ToolTip =
-                data.TotalRam > 0
-                    ? $"{data.Ram:0.0} of {data.TotalRam:0.0} GiB free"
-                    : "Memory unavailable";
-        }
+        dials[1].Set(data.CpuAvailable ? data.CPU / 100d : -1, animate);
+        dials[2].Set(data.VramAvailable ? data.Free / data.Capacity : -1, animate);
+        dials[2].ToolTip = data.VramAvailable
+            ? $"{data.Free:0.0} of {data.Capacity:0.0} GiB free"
+            : "Video memory unavailable";
+        dials[3].Set(data.TotalRam > 0 ? data.Ram / data.TotalRam : -1, animate);
+        dials[3].ToolTip =
+            data.TotalRam > 0
+                ? $"{data.Ram:0.0} of {data.TotalRam:0.0} GiB free"
+                : "Memory unavailable";
     }
 }

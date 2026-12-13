@@ -64,12 +64,12 @@ internal static partial class Desktop
         try
         {
             if (!File.Exists(schedule))
-                File.WriteAllLines(schedule, defaults);
+                SafeSave.Lines(schedule, defaults);
             var saved = File.ReadAllLines(schedule);
             if (!ValidSchedule(saved))
             {
                 File.Copy(schedule, schedule + "." + DateTime.UtcNow.Ticks + ".bak");
-                File.WriteAllLines(schedule, defaults);
+                SafeSave.Lines(schedule, defaults);
                 paused = true;
                 Notify(
                     "Schedule damaged. A backup was kept. Review Displays and choose Automatic when ready."
@@ -122,7 +122,7 @@ internal static partial class Desktop
         foreach (var screen in screens)
         {
             var profile = brightness.Find(screen);
-            var row = new DockPanel { Margin = new Thickness(0, 6, 0, 4) };
+            var row = new DockPanel { Tag = screen.device, Margin = new Thickness(0, 6, 0, 4) };
             var toggle = new Button
             {
                 Content =
@@ -190,7 +190,17 @@ internal static partial class Desktop
                 IsSnapToTickEnabled = true,
                 Value = profile.Levels[slot],
             };
-            void Update() => label.Text = slider.Value + (profile.Hdr ? " nits" : "%");
+            void Update()
+            {
+                label.Text =
+                    slider.Value
+                    + (profile.Hdr ? " nits" : "%")
+                    + (slider.Value != profile.Levels[slot] ? " *" : "");
+                label.ToolTip =
+                    slider.Value != profile.Levels[slot]
+                        ? "Unsaved · Save this period to apply"
+                        : "Saved target for this period";
+            }
             slider.ValueChanged += (s, e) => Update();
             Update();
             sliders[profile] = slider;

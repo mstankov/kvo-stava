@@ -9,6 +9,8 @@ internal static class LocalData
     public static readonly bool Testing = Environment.GetCommandLineArgs().Contains("/test");
     public static string Root { get; private set; }
 
+    internal static void UseForInstallCheck(string root) => Root = root;
+
     public static void Initialize()
     {
         string parent = Testing
@@ -44,6 +46,11 @@ internal static class Entry
     [STAThread]
     static void Main(string[] args)
     {
+        if (args.Length == 2 && args[0] == "/check-install")
+        {
+            Environment.ExitCode = InstallationGuard.Check(args[1]);
+            return;
+        }
         bool ready = false;
         try
         {

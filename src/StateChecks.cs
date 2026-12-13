@@ -131,7 +131,7 @@ internal static partial class Desktop
         seen = false;
         deadline = DateTime.UtcNow.AddMinutes(2);
         check(
-            CurrentState == PlayState.Waiting && SessionMessage(CurrentState).Contains("Activity"),
+            CurrentState == PlayState.Waiting && SessionMessage(CurrentState).Contains("History"),
             "waiting for game"
         );
         seen = true;
@@ -184,10 +184,38 @@ internal static partial class Desktop
         check(Control<TextBlock>("Core").Text.Contains("GPU —"), "GPU unavailable");
         RecordChart();
         check(gpus.Count == 0, "no fake GPU line");
+        cpus.Clear();
+        cpus.Enqueue(27);
+        cpus.Enqueue(64);
+        Plot();
+        check(
+            mainHistory.Move(System.Windows.Input.Key.Home)
+                && mainHistory.Selected == 29
+                && System
+                    .Windows.Automation.AutomationProperties.GetItemStatus(Control<Grid>("Plot"))
+                    .Contains("CPU 27%   GPU —"),
+            "inspect first real sample with unavailable GPU"
+        );
+        check(
+            mainHistory.Move(System.Windows.Input.Key.Right)
+                && mainHistory.Selected == 30
+                && mainHistory.Move(System.Windows.Input.Key.Right)
+                && mainHistory.Selected == 30,
+            "chart keyboard inspection stops at latest sample"
+        );
+        cpus.Clear();
+        Plot();
+        check(
+            !mainHistory.Move(System.Windows.Input.Key.End) && mainHistory.Selected == -1,
+            "empty chart hides inspection"
+        );
+        check(!CanAnimate, "static QA captures respect reduced motion");
+        Tab(0);
         check(
             overviewDials[2].ToolTip.ToString().Contains("unavailable"),
             "no invented VRAM capacity"
         );
+        Tab(3);
         previous = -1;
         UpdateMood();
         check(previous == 0, "initial mood");
@@ -203,6 +231,7 @@ internal static partial class Desktop
         {
             Valid = true,
             Ram = 20,
+            Capacity = 16,
             Free = 4,
             GPU = 86,
         };

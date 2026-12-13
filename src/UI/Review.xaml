@@ -1,9 +1,9 @@
 <Window
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
   Title="KVO STAVA · Review load"
-  Width="720"
-  Height="700"
-  MinWidth="620"
+  Width="740"
+  Height="690"
+  MinWidth="580"
   MinHeight="410"
   WindowStartupLocation="CenterOwner"
   Background="{DynamicResource CanvasBrush}"
@@ -11,50 +11,80 @@
   FontFamily="Segoe UI"
   FontSize="13"
 >
-  <Border Background="{DynamicResource CanvasBrush}" Padding="20">
+  <Border Background="{DynamicResource CanvasBrush}" Padding="20,16">
     <Grid>
       <Grid.RowDefinitions>
-        <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
       <DockPanel>
+        <Button Name="Recheck" Content="Refresh list" MinWidth="98" DockPanel.Dock="Right" />
         <Button
-          Name="Recheck"
-          Content="Refresh list"
-          Width="110"
+          Name="Protection"
+          Content="App protection"
+          MinWidth="112"
+          Margin="0,0,8,0"
           DockPanel.Dock="Right"
-        /><TextBlock FontWeight="SemiBold" FontSize="23" VerticalAlignment="Center">
+        />
+        <TextBlock FontWeight="SemiBold" FontSize="23" VerticalAlignment="Center">
           Review load
         </TextBlock>
       </DockPanel>
-      <UniformGrid Grid.Row="1" Name="Stats" Rows="1" Margin="-4,14" />
+      <UniformGrid Grid.Row="1" Name="Stats" Rows="1" Margin="-4,12,-4,14" />
       <StackPanel Grid.Row="2" Margin="0,0,0,10">
-        <TextBlock Name="Lead" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap" />
+        <TextBlock Name="Lead" FontWeight="SemiBold" FontSize="17" TextWrapping="Wrap" />
         <TextBlock Name="Context" Foreground="#BCC8D9" Margin="0,4,0,0" TextWrapping="Wrap" />
       </StackPanel>
-      <ScrollViewer Name="ReviewScroll" VerticalScrollBarVisibility="Auto" Grid.Row="3">
+      <ScrollViewer
+        Name="ReviewScroll"
+        VerticalScrollBarVisibility="Auto"
+        HorizontalScrollBarVisibility="Disabled"
+        Grid.Row="3"
+      >
         <StackPanel Name="Candidates" />
       </ScrollViewer>
-      <StackPanel Grid.Row="4">
-        <TextBlock
-          Name="Feedback"
-          TextWrapping="Wrap"
-          Foreground="{DynamicResource Accent}"
-          Margin="0,6"
-          AutomationProperties.LiveSetting="Polite"
-        />
-        <DockPanel>
-          <Button
-            Name="Inspect"
-            Content="All processes"
-            Width="120"
-            DockPanel.Dock="Right"
-            Margin="10,0,0,0"
+      <Border
+        Grid.Row="4"
+        Name="Result"
+        Background="{DynamicResource Rail}"
+        CornerRadius="8"
+        Padding="10,8"
+        Margin="0,5,0,4"
+        Visibility="Collapsed"
+      >
+        <StackPanel>
+          <TextBlock
+            Name="Feedback"
+            TextWrapping="Wrap"
+            Foreground="{DynamicResource Accent}"
+            FontWeight="SemiBold"
+            AutomationProperties.LiveSetting="Polite"
           />
-          <TextBlock Foreground="#BCC8D9" VerticalAlignment="Center" TextWrapping="Wrap">
-            App readings show recent use across adapters. Shared memory can overlap. Closing a window may leave background tasks running.
-          </TextBlock>
-        </DockPanel>
-      </StackPanel>
+          <TextBlock
+            Name="Measurements"
+            Foreground="#DDE5F3"
+            TextWrapping="Wrap"
+            Margin="0,4,0,0"
+            Visibility="Collapsed"
+          />
+        </StackPanel>
+      </Border>
+      <DockPanel Grid.Row="5" Margin="0,5,0,0">
+        <Button
+          Name="Inspect"
+          Content="All processes"
+          MinWidth="112"
+          DockPanel.Dock="Right"
+          Margin="10,0,0,0"
+        />
+        <TextBlock Foreground="#BCC8D9" VerticalAlignment="Center" TextWrapping="Wrap">
+          Recent app use shows where to look. Shared memory can overlap.
+        </TextBlock>
+      </DockPanel>
     </Grid>
   </Border>
 </Window>

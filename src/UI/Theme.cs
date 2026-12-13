@@ -20,7 +20,7 @@ internal static class Theme
     ];
     static readonly string[][] palettes =
     [
-        ["0E1422", "141D30", "1B263B", "25354C", "284F68", "5DE7E2", "B8ACFF"],
+        ["0A101C", "101A2B", "162338", "233650", "234D63", "59E7D1", "B6ACFF"],
         ["10151B", "161E26", "1C2631", "283542", "305664", "7DE7CF", "ACC5FF"],
         ["161020", "201831", "281F3B", "392C50", "60438C", "D3AEFF", "FFAFCF"],
         ["1A1518", "241D22", "30252A", "403039", "78484A", "FFCF94", "FFACB4"],
@@ -32,12 +32,29 @@ internal static class Theme
     public static SolidColorBrush Brush(string key) =>
         (SolidColorBrush)Application.Current.Resources[key];
 
+    static readonly string[] contrast =
+    [
+        "000000",
+        "050505",
+        "101010",
+        "242424",
+        "244F70",
+        "74FFFF",
+        "FFFF95",
+    ];
+
     public static void Apply(int set, bool animate)
     {
+        Application.Current.Resources["Muted"] = SystemParameters.HighContrast
+            ? Brushes.White
+            : Brushes.LightSteelBlue;
         for (int i = 0; i < keys.Length; i++)
         {
             string key = keys[i];
-            var target = (Color)ColorConverter.ConvertFromString("#" + palettes[set][i]);
+            var target = (Color)
+                ColorConverter.ConvertFromString(
+                    "#" + (SystemParameters.HighContrast ? contrast : palettes[set])[i]
+                );
             var brush = sources[i];
             if (brush == null)
             {
@@ -59,7 +76,12 @@ internal static class Theme
             var from = brush.Color;
             brush.BeginAnimation(SolidColorBrush.ColorProperty, null);
             brush.Color = target;
-            if (animate && SystemParameters.ClientAreaAnimation && from != target)
+            if (
+                animate
+                && !SystemParameters.HighContrast
+                && SystemParameters.ClientAreaAnimation
+                && from != target
+            )
                 brush.BeginAnimation(
                     SolidColorBrush.ColorProperty,
                     new ColorAnimation(from, target, TimeSpan.FromMilliseconds(440))

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -37,19 +36,7 @@ internal static partial class Desktop
 
     static void Detect()
     {
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var p in Process.GetProcesses())
-            using (p)
-            {
-                try
-                {
-                    names.Add(p.ProcessName);
-                }
-                catch (Exception error)
-                {
-                    System.Diagnostics.Trace.WriteLine(error.Message);
-                }
-            }
+        var names = RunningTitles.Read();
         var current = Title.All.FirstOrDefault(t =>
             t.Exe.Any(n => n.Length > 0 && names.Contains(n))
         );
@@ -58,7 +45,7 @@ internal static partial class Desktop
             if (current != null && tracked == null)
             {
                 Log(current.Name + " · external launch, observed only");
-                if (alerts && data.Valid && data.Free < 3)
+                if (alerts && vramPressure.Active)
                     tray.ShowBalloonTip(
                         4500,
                         "KVO STAVA · Low free VRAM",
@@ -122,12 +109,11 @@ internal static partial class Desktop
         recoveryError = null;
         missingSince = DateTime.MinValue;
         if (countSamples > 0)
-            msg += string.Format(
-                " · GPU {0}% · {1} W avg · {2:0.0} GiB min free",
-                sumGpu / countSamples,
-                sumPower / countSamples,
-                lowestFree
-            );
+            msg += $" · GPU {sumGpu / countSamples}% avg";
+        if (powerSamples > 0)
+            msg += $" · {sumPower / powerSamples} W avg";
+        if (double.IsFinite(lowestFree))
+            msg += $" · {lowestFree:0.0} GiB min VRAM free";
         Log(name + " · " + msg);
         if (seen)
             Safe(() => report.Finish(name, msg));
@@ -151,8 +137,6 @@ internal static partial class Desktop
         busy = true;
         try
         {
-            if (!selected.Preview && !ApproveChanges())
-                return;
             Detect();
             if (running != null)
                 throw new IOException("Close the current game first.");
@@ -164,11 +148,17 @@ internal static partial class Desktop
             }
             if (!ReadyForLoad(selected))
                 return;
+            var launcherOnly = LauncherOnly(selected);
+            if (!launcherOnly && !ApproveChanges())
+                return;
             var pref = settings[selected.ID];
             sessionAuto = overrideMode < 0;
             sessionTier = sessionAuto ? pref.Tier(data, selected) : overrideMode;
+            if (!launcherOnly)
+                PrepareFrameContext(selected, pref);
             sessionCap = Limit(selected, sessionTier);
-            Session.Apply(selected, sessionTier, null, sessionCap, pref.Dynamic, pref.Min);
+            if (!launcherOnly)
+                Session.Apply(selected, sessionTier, null, sessionCap, pref.Dynamic, pref.Min);
             if (Session.Active)
             {
                 report.Start();
@@ -183,15 +173,12 @@ internal static partial class Desktop
             Log(
                 selected.Name
                     + (
-                        selected.Preview
+                        LauncherOnly(selected)
                             ? " · launcher only"
                             : " · " + Meter.Names[sessionTier] + " · " + sessionCap + " FPS"
                     )
-                    + (
-                        data.Valid
-                            ? $" · {data.Free:0.0} GiB free · GPU {data.GPU}%"
-                            : " · GPU unavailable"
-                    )
+                    + (data.VramAvailable ? $" · {data.Free:0.0} GiB VRAM free" : "")
+                    + (data.Valid ? $" · GPU {data.GPU}%" : " · GPU unavailable")
                     + " · CPU "
                     + data.CPU
                     + "%"

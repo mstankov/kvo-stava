@@ -9,7 +9,7 @@
     <Product>KVO STAVA</Product>
     <Authors>Martin Stankov</Authors>
     <Company>Stankov Solutions</Company>
-    <Version>0.3.0</Version>
+    <Version>1.0.1</Version>
     <ApplicationIcon>Assets/wonder.ico</ApplicationIcon>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
@@ -19,6 +19,8 @@
     <Deterministic>true</Deterministic>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Keep short-lived counter samples from expanding the nursery on large-cache CPUs. -->
+    <RuntimeHostConfigurationOption Include="System.GC.Gen0MaxBudget" Value="4194304" />
     <EmbeddedResource
       Include="UI/*.xaml;Assets/*.ico;Assets/*.png"
       LogicalName="%(Filename)%(Extension)"

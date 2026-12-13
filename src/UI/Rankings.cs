@@ -1,5 +1,6 @@
 using System;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
@@ -24,6 +25,7 @@ internal sealed class Rankings
         Brushes.LightSteelBlue,
     ];
     readonly Action changed;
+    readonly bool widgetPanel;
     public int Index { get; private set; }
 
     public Rankings(
@@ -34,6 +36,7 @@ internal sealed class Rankings
     )
     {
         changed = onChange;
+        widgetPanel = widgetTabs != null;
         tabs = widgetTabs ?? new UniformGrid { Rows = 1 };
         var panel = new DockPanel();
         if (widgetTabs == null)
@@ -44,25 +47,26 @@ internal sealed class Rankings
 
         panel.Children.Add(rows);
         host.Content = panel;
-        string[] titles = ["GPU", "CPU", "VRAM", "Trend"];
+        string[] titles = ["GPU", "CPU", "VRAM", widgetPanel ? "Trend" : "RAM"];
         string[] hints =
         [
             "Busiest GPU engine across each app’s workers",
             "Share of total CPU capacity",
             "Dedicated memory across adapters",
-            "Last 90 seconds",
+            widgetPanel ? "Last 90 seconds" : "Working set across all workers",
         ];
-        for (int i = 0; i < (widgetTabs == null ? 3 : 4); i++)
+        for (int i = 0; i < 4; i++)
         {
             int index = i;
             var tab = new Button
             {
                 Content = titles[i],
                 ToolTip = hints[i],
-                FontSize = 12,
-                Height = 23,
+                FontSize = widgetPanel ? 12 : 14,
+                Height = widgetPanel ? 23 : 32,
                 Margin = new Thickness(1, 0, 1, 2),
             };
+            AutomationProperties.SetName(tab, titles[i]);
             tab.Click += (_, _) =>
             {
                 Index = index;
@@ -73,8 +77,8 @@ internal sealed class Rankings
         var all = new Button
         {
             Content = "View all",
-            FontSize = 11,
-            Height = 23,
+            FontSize = widgetPanel ? 11 : 13,
+            Height = widgetPanel ? 23 : 32,
             Margin = new Thickness(0, 0, 0, 2),
             Background = Theme.Brush("ControlFill"),
             ToolTip = "Search and sort all processes",
@@ -83,7 +87,12 @@ internal sealed class Rankings
         tabs.Children.Add(all);
         for (int i = 0; i < 3; i++)
         {
-            var row = new Grid { Height = 21, Background = Brushes.Transparent };
+            var row = new Grid
+            {
+                Height = widgetPanel ? 21 : 30,
+                Background = Brushes.Transparent,
+                ClipToBounds = true,
+            };
             bars[i] = new Border
             {
                 Opacity = .13,
@@ -99,7 +108,7 @@ internal sealed class Rankings
             };
             values[i] = new TextBlock
             {
-                FontSize = 12,
+                FontSize = widgetPanel ? 12 : 14,
                 FontWeight = FontWeights.SemiBold,
                 Margin = new Thickness(5, 0, 0, 0),
             };
@@ -131,7 +140,7 @@ internal sealed class Rankings
             line.Children.Add(badge);
             counts[i] = new TextBlock
             {
-                FontSize = 11,
+                FontSize = widgetPanel ? 11 : 13,
                 Foreground = Brushes.LightSteelBlue,
                 Margin = new Thickness(4, 0, 4, 0),
             };
@@ -139,7 +148,7 @@ internal sealed class Rankings
             line.Children.Add(counts[i]);
             labels[i] = new TextBlock
             {
-                FontSize = 12,
+                FontSize = widgetPanel ? 12 : 14,
                 TextTrimming = TextTrimming.CharacterEllipsis,
             };
             line.Children.Add(labels[i]);
@@ -167,11 +176,16 @@ internal sealed class Rankings
             var b = (Button)tabs.Children[i];
             b.Background = i == Index ? colors[i] : Brushes.Transparent;
             b.Foreground = i == Index ? Brushes.MidnightBlue : Brushes.LightSteelBlue;
+            if (widgetPanel)
+                AutomationProperties.SetItemStatus(b, i == Index ? "Selected" : "");
         }
-        if (Index == 3)
+        if (Index == 3 && widgetPanel)
             return;
-        var list = detail.Top[Index];
-        double scale = Index == 2 && list.Rows.Length > 0 ? list.Rows[0].Usage : 100;
+        var list =
+            Index == 3
+                ? Ranking.Build(detail.Processes.Groups, g => g.Ram, "RAM readings unavailable")
+                : detail.Top[Index];
+        double scale = Index >= 2 && list.Rows.Length > 0 ? list.Rows[0].Usage : 100;
         for (int i = 0; i < 3; i++)
         {
             Consumer item = i < list.Rows.Length ? list.Rows[i] : null;
@@ -184,11 +198,14 @@ internal sealed class Rankings
             labels[i].Text = app?.Label ?? (i == 0 ? list.Status : "");
             values[i].Text =
                 item == null ? ""
-                : Index == 2 ? $"{item.Usage:N0} MiB"
+                : Index >= 2 ? $"{item.Usage:N0} MiB"
                 : $"{item.Usage:0.0}%";
             rows.Children[i].SetValue(FrameworkElement.ToolTipProperty, app?.Details);
             values[i].Foreground = bars[i].Background = colors[Index];
-            bars[i].RenderTransform = new ScaleTransform((item?.Usage ?? 0) / scale, 1);
+            bars[i].RenderTransform = new ScaleTransform(
+                scale > 0 ? Math.Clamp((item?.Usage ?? 0) / scale, 0, 1) : 0,
+                1
+            );
         }
     }
 }
@@ -219,32 +236,16 @@ internal static partial class Desktop
         );
     }
 
-    static void LayoutRanks(PlayState state, string title)
+    static void LayoutRanks(PlayState state, bool work)
     {
         bool trend = widgetRanks.Index == 3;
         bool playing = state is PlayState.Playing or PlayState.External;
-        void Visible(string id, bool show) =>
-            WidgetControl<FrameworkElement>(id).Visibility = show
-                ? Visibility.Visible
-                : Visibility.Collapsed;
-        bool both = playing && !Compact && !trend;
-        Visible("Chart", trend || both);
-        WidgetControl<Border>("Chart").Margin = new Thickness(0, both ? 69 : 3, 0, 3);
-        Visible("WidgetRanks", !trend);
-        Visible("ModeBand", state == PlayState.Ready);
-        Visible("Predict", !(state == PlayState.Ready && DateTime.UtcNow < noticeTill && !Compact));
-        Visible("Choose", !playing);
-        Visible("PlayingHeader", playing);
-        Visible("PlayActions", !playing);
-        Write("PlayingTitle", title);
-        Visible("Go", !playing);
-        WidgetControl<TextBlock>("PlayingTitle").ToolTip = title;
-        Visible(
-            "WNote",
-            DateTime.UtcNow < noticeTill
-                || (state == PlayState.Playing && advice != "")
-                || (!playing && (trend || state != PlayState.Ready))
-        );
+        bool both = (playing || work) && !Compact && !trend;
+        var ranks = WidgetControl<ContentControl>("WidgetRanks");
+        Grid.SetRow(ranks, both ? 1 : 2);
+        ranks.Height = both ? 63 : double.NaN;
+        WidgetVisible("Chart", trend || both);
+        WidgetVisible("WidgetRanks", !trend);
         widgetRanks.Paint(data.Detail);
     }
 }

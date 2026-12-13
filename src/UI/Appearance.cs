@@ -26,7 +26,7 @@ internal static partial class Desktop
         var to = accents[level];
         tint.BeginAnimation(GradientStop.ColorProperty, null);
         tint.Color = to;
-        if (!testing && motion && SystemParameters.ClientAreaAnimation && from.A != 0 && from != to)
+        if (CanAnimate && from.A != 0 && from != to)
             tint.BeginAnimation(
                 GradientStop.ColorProperty,
                 new ColorAnimation(from, to, TimeSpan.FromMilliseconds(650))
@@ -57,6 +57,28 @@ internal static partial class Desktop
         glow.GradientStops.Add(tint);
         glow.GradientStops.Add(new GradientStop(Colors.Transparent, 1));
         Control<Border>("Glow").Background = WidgetControl<Border>("WidgetGlow").Background = glow;
+        var surface = new LinearGradientBrush
+        {
+            StartPoint = new Point(0, .3),
+            EndPoint = new Point(1, .8),
+        };
+        foreach (
+            var (key, offset) in new[] { ("SelectedFill", 0d), ("Surface", .57), ("Rail", 1d) }
+        )
+        {
+            var stop = new GradientStop { Offset = offset };
+            System.Windows.Data.BindingOperations.SetBinding(
+                stop,
+                GradientStop.ColorProperty,
+                new System.Windows.Data.Binding("Color")
+                {
+                    Source = Theme.Brush(key),
+                    Mode = System.Windows.Data.BindingMode.OneWay,
+                }
+            );
+            surface.GradientStops.Add(stop);
+        }
+        Control<Border>("GameSurface").Background = surface;
         Safe(() => Mascot.Selected = ReadAvatar());
         Theme.Apply(Mascot.Selected, false);
         dashboard.Icon = Mascot.ImageFor(1, 0);
@@ -69,7 +91,13 @@ internal static partial class Desktop
         }
         Wire("Avatar", Open);
         On("WAvatar", Open);
+    }
+
+    static void EnsureAvatars()
+    {
         var cards = Control<UniformGrid>("Characters");
+        if (cards.Children.Count > 0)
+            return;
         for (int i = 0; i < Mascot.Names.Length; i++)
         {
             int set = i;
@@ -84,7 +112,7 @@ internal static partial class Desktop
                 previews.Children.Add(
                     new Image
                     {
-                        Source = Mascot.ImageFor(mood, set),
+                        Source = Mascot.Preview(mood, set),
                         Margin = new Thickness(1),
                         ToolTip = Mascot.States[mood],
                     }
@@ -117,11 +145,9 @@ internal static partial class Desktop
 
     static void SelectAvatar(int set)
     {
-        var tmp = AvatarFile + ".tmp";
-        File.WriteAllText(tmp, Mascot.Names[set]);
-        File.Move(tmp, AvatarFile, true);
+        SafeSave.Text(AvatarFile, Mascot.Names[set]);
         Mascot.Selected = set;
-        Theme.Apply(set, motion && !testing);
+        Theme.Apply(set, CanAnimate);
         MarkAvatar();
         ApplyMood(Math.Max(0, previous));
         Notify(Mascot.Names[set] + " saved for dashboard, widget and tray.");
@@ -136,7 +162,8 @@ internal static partial class Desktop
             bool active = Mascot.Selected == i;
             card.Background = Theme.Brush(active ? "SelectedFill" : "Surface");
             var label = (TextBlock)((StackPanel)card.Content).Children[2];
-            label.Text = active ? "✓ Selected" : "Select";
+            label.Text = active ? L("✓ Selected", "✓ Избран") : L("Select", "Избери");
+            System.Windows.Automation.AutomationProperties.SetItemStatus(card, label.Text);
             label.Foreground = active ? Brushes.White : Brushes.LightSteelBlue;
         }
     }

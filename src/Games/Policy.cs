@@ -1,14 +1,17 @@
 using System;
-using System.Collections.Generic;
-using System.Diagnostics;
-using System.Globalization;
 using System.IO;
-using System.Linq;
-using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Controls;
 
 namespace KvoStava;
+
+internal enum GameIntent
+{
+    Auto,
+    Fast,
+    Work,
+    Quiet,
+    Picture,
+    Balanced,
+}
 
 class Policy
 {
@@ -19,11 +22,63 @@ class Policy
         Learn = true,
         Measure,
         Dynamic;
+    internal GameIntent Intent;
+
+    internal static string Name(GameIntent intent) =>
+        intent switch
+        {
+            GameIntent.Fast => "High refresh",
+            GameIntent.Work => "Multitask",
+            GameIntent.Quiet => "Quiet play",
+            GameIntent.Picture => "Picture quality",
+            GameIntent.Balanced => "Stable frames",
+            _ => "Auto",
+        };
+
+    internal string IntentAdvice =>
+        Intent switch
+        {
+            GameIntent.Fast =>
+                "Uses the higher title and display limit when cooling and memory allow.",
+            GameIntent.Work =>
+                "Leaves more CPU and GPU time for other apps with a lower frame limit.",
+            GameIntent.Quiet => "Uses a lower cap to ease GPU demand and gives cooling priority.",
+            GameIntent.Picture =>
+                "Leaves room for the current visual settings by trading some frame rate.",
+            GameIntent.Balanced =>
+                "Uses a steadier target and lowers it further under sustained load.",
+            _ =>
+                "Chooses a frame limit from this title's profile and your current system readings.",
+        };
 
     public Policy(Title t)
     {
         Top = Math.Min(DisplayInventory.Ceiling, t.Caps[0]);
         Min = Math.Min(Top, Math.Min(t.Caps[2], 60));
+    }
+
+    internal Policy ForIntent(Title title, GameIntent intent)
+    {
+        var next = new Policy(title)
+        {
+            Intent = intent,
+            Protect = intent != GameIntent.Fast,
+            Learn = Learn,
+            Measure = Measure,
+            Dynamic = Dynamic && intent != GameIntent.Picture,
+            Eco = intent == GameIntent.Quiet,
+        };
+        int target = intent switch
+        {
+            GameIntent.Work => Math.Min(120, title.Caps[1]),
+            GameIntent.Quiet => Math.Min(75, title.Caps[2]),
+            GameIntent.Picture => Math.Min(90, title.Caps[1]),
+            GameIntent.Balanced => Math.Min(144, title.Caps[1]),
+            _ => next.Top,
+        };
+        next.Top = Math.Min(next.Top, target);
+        next.Min = Math.Min(next.Min, next.Top);
+        return next;
     }
 
     public static string FileName(Title t)
@@ -41,9 +96,16 @@ class Policy
                 var a = File.ReadAllText(FileName(t)).Trim().Split('|');
                 int top = int.Parse(a[0]),
                     min = int.Parse(a[1]);
-                if (top < 30 || top > 240 || min < 30 || min > top || a.Length is not (6 or 7))
+                if (top < 30 || top > 240 || min < 30 || min > top || a.Length is not (6 or 7 or 8))
                     return p;
-                p.Eco = a.Length == 7 && a[6] == "1";
+                p.Eco = a.Length >= 7 && a[6] == "1";
+                p.Intent =
+                    a.Length == 8
+                    && Enum.TryParse<GameIntent>(a[7], out var intent)
+                    && Enum.IsDefined(intent)
+                        ? intent
+                    : p.Eco ? GameIntent.Quiet
+                    : GameIntent.Auto;
                 p.Top = top;
                 p.Min = min;
                 p.Protect = a[2] == "1";
@@ -74,7 +136,8 @@ class Policy
                 Learn ? 1 : 0,
                 Measure ? "opt-in" : "0",
                 Dynamic ? 1 : 0,
-                Eco ? 1 : 0
+                Eco ? 1 : 0,
+                Intent
             )
         );
         if (File.Exists(path))
@@ -86,9 +149,26 @@ class Policy
     public int Tier(Meter m, Title t)
     {
         int level = m.Tier(t);
-        if (!Protect && m.Valid && m.Temp < 80 && m.Free >= 3 && m.Ram >= 5)
+        if (
+            !Protect
+            && m.Valid
+            && m.VramAvailable
+            && m.GpuTemperature is < 80
+            && m.Free >= 3
+            && m.Ram >= 5
+        )
             return 0;
-        return level;
+        return Intent switch
+        {
+            GameIntent.Work when m.Detail.BackgroundCPU >= 12 || m.RamAvailable && m.Ram < 8 =>
+                Math.Max(1, level),
+            GameIntent.Balanced when m.Valid && m.GPU >= 75 || m.Detail.Peak >= 82 => Math.Max(
+                1,
+                level
+            ),
+            GameIntent.Quiet when m.GpuTemperature is >= 78 => Math.Max(1, level),
+            _ => level,
+        };
     }
 
     public int Cap(Title t, int level, int learned)
@@ -97,78 +177,5 @@ class Policy
         if (Learn && Measure && learned > 0)
             target = Math.Min(target, learned);
         return Math.Max(Min, Eco ? Math.Min(target, 90) : target);
-    }
-}
-
-// Require multiple comparable sessions. A single slow scene cannot lower the next cap.
-static class History
-{
-    public static string PathFor(Title t)
-    {
-        return Path.Combine(LocalData.Root, "Frames-" + t.ID + ".txt");
-    }
-
-    public static int Suggest(Title t, int tier)
-    {
-        try
-        {
-            if (!File.Exists(PathFor(t)))
-                return 0;
-            var rows = File.ReadAllLines(PathFor(t))
-                .Reverse()
-                .Select(s => s.Split('|'))
-                .Where(s =>
-                    s.Length == 7
-                    && s[1] == tier.ToString()
-                    && long.Parse(s[0]) > DateTime.UtcNow.AddDays(-30).Ticks
-                )
-                .Take(12)
-                .ToArray();
-            if (rows.Length < 3)
-                return 0;
-            var latest = rows.Take(5).ToArray();
-            if (
-                latest.Select(a => a[2]).Distinct().Count() < 2
-                || latest.Any(a => int.Parse(a[5]) < 92 || int.Parse(a[3]) >= int.Parse(a[4]) * .93)
-            )
-                return 0;
-            var fps = latest.Select(a => int.Parse(a[3])).OrderBy(x => x).ToArray();
-            if (fps.Last() > fps.First() * 1.25)
-                return 0;
-            return Math.Max(30, (int)(fps[fps.Length / 2] * .95 / 5) * 5);
-        }
-        catch
-        {
-            return 0;
-        }
-    }
-
-    public static void Record(Title t, int tier, string session, Timing frame, int cap, int gpu)
-    {
-        if (
-            !frame.Reliable
-            || frame.Stutters > 1
-            || frame.Fps < 30
-            || frame.Fps > 500
-            || frame.Fps > cap * 1.1
-            || frame.Low < frame.Fps * .45
-        )
-            return;
-        string file = PathFor(t);
-        var previous = File.Exists(file) ? File.ReadAllLines(file) : new string[0];
-        var line = string.Join(
-            "|",
-            DateTime.UtcNow.Ticks,
-            tier,
-            session,
-            (int)Math.Round(frame.Fps),
-            cap,
-            gpu,
-            (int)Math.Round(frame.Low)
-        );
-        File.WriteAllLines(
-            file,
-            previous.Skip(Math.Max(0, previous.Length - 59)).Concat(new[] { line })
-        );
     }
 }

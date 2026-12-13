@@ -31,7 +31,7 @@ internal static class PresentMon
             || !path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
         )
             throw new IOException("Choose a local PresentMon executable.");
-        File.WriteAllLines(Config, [path, Digest(path)]);
+        SafeSave.Lines(Config, [path, Digest(path)]);
     }
 
     public static Timing Capture(int pid)

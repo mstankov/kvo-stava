@@ -1,20 +1,36 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using Forms = System.Windows.Forms;
 
 namespace KvoStava;
 
 internal static partial class Desktop
 {
+    enum WidgetPresentation
+    {
+        Thin,
+        Compact,
+        Expanded,
+    }
+
+    const double ThinWidgetHeight = 86;
+    const double CompactWidgetMinimum = 192;
+    const double ExpandedWidgetMinimum = 370;
+    static double compactHeight = 220;
+    static WidgetPresentation? lastWidgetView;
+
+    static WidgetPresentation WidgetView =>
+        widget.Height < CompactWidgetMinimum ? WidgetPresentation.Thin
+        : widget.Height < ExpandedWidgetMinimum ? WidgetPresentation.Compact
+        : WidgetPresentation.Expanded;
+
     static Forms.Screen ScreenFor(string m)
     {
         try
@@ -29,7 +45,7 @@ internal static partial class Desktop
         {
             System.Diagnostics.Trace.WriteLine(error.Message);
         }
-        return null;
+        return Forms.Screen.AllScreens.FirstOrDefault(x => x.DeviceName == m);
     }
 
     static string NameFor(Forms.Screen scr)
@@ -87,6 +103,7 @@ internal static partial class Desktop
             double sx = transform.M11,
                 sy = transform.M22;
             widget.Width = Clamp(widget.Width, widget.MinWidth, (a.Width - 12) / sx);
+            FitWidgetContentHeight(WidgetView);
             widget.Height = Clamp(widget.Height, widget.MinHeight, (a.Height - 12) / sy);
             int x = a.Left + ToPixels(a.Width - widget.Width * sx, offsetX);
             int y = a.Top + ToPixels(a.Height - widget.Height * sy, offsetY);
@@ -95,9 +112,7 @@ internal static partial class Desktop
             if (!widget.IsVisible)
                 widget.Show();
             SetWindowPos(hw.Handle, IntPtr.Zero, x, y, 0, 0, 0x15);
-            WidgetButton("Move").Content = Friendly(NameFor(scr)) + "  →";
             LayoutHud();
-            PaintWidget();
         }
         finally
         {
@@ -157,33 +172,87 @@ internal static partial class Desktop
     {
         if (widget == null)
             return;
-        WidgetControl<StackPanel>("Controls").Visibility = Compact
-            ? Visibility.Collapsed
-            : Visibility.Visible;
-        WidgetButton("Fold").Content = Compact ? "+" : "−";
-        if (Compact)
+        var view = WidgetView;
+        bool thin = view == WidgetPresentation.Thin;
+        bool expanded = view == WidgetPresentation.Expanded;
+        LayoutWidgetModules(view);
+        WidgetVisible("StatusRow", !thin);
+        WidgetVisible("ThinStatus", thin);
+        if (view != lastWidgetView)
+        {
+            WidgetControl<DockPanel>("Header").Margin = new Thickness(1, 0, 1, expanded ? 6 : 3);
+            WidgetControl<Grid>("Readings").Margin = new Thickness(-2, 0, -2, thin ? 0 : 4);
+            var status = WidgetControl<DockPanel>("StatusRow");
+            status.Margin = new Thickness(0, 0, 0, expanded ? 5 : 2);
+            status.Height = expanded ? 24 : 23;
+            for (int i = 0; i < (int)WidgetModule.Monitor; i++)
+            {
+                var card = WidgetControl<Border>("Metric" + i);
+                card.Padding = new Thickness(2, expanded ? 5 : 2, 2, expanded ? 4 : 2);
+                if (i > (int)WidgetModule.Ram)
+                    continue;
+                var dial = WidgetControl<Border>("SmallDial" + i);
+                dial.Width = dial.Height = expanded ? 23 : 15;
+                WidgetVisible("SmallDial" + i, !thin);
+            }
+            foreach (
+                var id in new[]
+                {
+                    "WG",
+                    "WC",
+                    "WM",
+                    "WR",
+                    "WB",
+                    "WD",
+                    "WN",
+                    "WT",
+                    "WPowerW",
+                    "WFanRpm",
+                }
+            )
+                WidgetControl<TextBlock>(id).FontSize =
+                    expanded ? 17
+                    : thin ? 13
+                    : 16;
             WidgetControl<Border>("WPicker").Visibility = Visibility.Collapsed;
-        double scale = Clamp(
-            Math.Min(widget.Width / 345, (widget.Height - 25) / (Compact ? 170 : 402)),
-            1,
-            1.65
-        );
-        WidgetControl<Grid>("Body").LayoutTransform = new ScaleTransform(scale, scale);
-        if (!Compact)
-            fullHeight = widget.Height;
+            if (lastWidgetView.HasValue)
+                Fade(WidgetControl<UIElement>(expanded ? "ContextCard" : "Readings"));
+            lastWidgetView = view;
+        }
+        var toggle = WidgetButton("Fold");
+        toggle.Content ??= new TextBlock
+        {
+            Text = "\uE740",
+            FontFamily = new FontFamily("Segoe MDL2 Assets"),
+        };
+        AutomationProperties.SetName(toggle, toggle.ToolTip.ToString());
+        AutomationProperties.SetItemStatus(toggle, WidgetSizeLabel(view));
+        if (!placing)
+        {
+            if (expanded)
+                fullHeight = widget.Height;
+            else if (!thin)
+                compactHeight = widget.Height;
+        }
         if (widgetRanks != null && widget.IsVisible)
             Safe(PaintWidget);
     }
 
-    static void Fold()
+    static void Fold() =>
+        SetWidgetView(Compact ? WidgetPresentation.Expanded : WidgetPresentation.Compact);
+
+    static void SetWidgetView(WidgetPresentation view)
     {
-        if (!Compact)
-            fullHeight = widget.Height;
-        widget.Height = Compact ? fullHeight : 201;
-        LayoutHud();
+        if (WidgetView == view)
+            return;
+        widget.Height = view switch
+        {
+            WidgetPresentation.Thin => ThinWidgetHeight,
+            WidgetPresentation.Compact => compactHeight,
+            _ => fullHeight,
+        };
+        FitWidgetContentHeight(view);
         Place();
-        if (!Compact)
-            Fade(WidgetControl<StackPanel>("Controls"));
         Remember(true);
     }
 }

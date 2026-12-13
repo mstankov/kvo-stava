@@ -16,9 +16,13 @@ internal static partial class Desktop
     static void SetupWelcome()
     {
         var count = Title.All.Count(t => t.Installed);
+        var screens = DisplayInventory.Connected().Count;
         Text(
             "Intro",
-            $"Welcome! Found {count} games and {DisplayInventory.Connected().Count} displays. Monitor controls are optional."
+            L(
+                $"Found {count} games and {screens} displays. Personalize your setup in four steps.",
+                $"Игри: {count} · Екрани: {screens}. Персонализирайте настройките в четири стъпки."
+            )
         );
         if (File.Exists(WelcomeFlag))
             Control<Border>("Welcome").Visibility = Visibility.Collapsed;
@@ -28,7 +32,7 @@ internal static partial class Desktop
     {
         Control<Border>("Welcome").Visibility = Visibility.Collapsed;
         if (!testing)
-            File.WriteAllText(WelcomeFlag, "1");
+            SafeSave.Text(WelcomeFlag, "1");
     }
 
     static void ScanGames(string path)

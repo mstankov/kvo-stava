@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 
 namespace KvoStava;
@@ -51,6 +52,12 @@ internal static partial class Desktop
             "multiple workers and duration"
         );
         check(ranked[3].Usage[0] == null, "unknown app CPU");
+        check(ranked[0].ObservedLoad(load.Resources).Contains("RAM "), "resource evidence");
+        check(
+            ranked[1].Benefit(load.Resources).Contains("18 CPU percentage"),
+            "estimated recovery tied to actual process use"
+        );
+        check(AppClose.Suggestion("node").Contains("builds"), "development task guidance");
         check(load.Rank(now.AddSeconds(15)).Length == 0, "ignore old measurements");
         check(
             AppClose.Allowed("Chrome")
@@ -105,6 +112,40 @@ internal static partial class Desktop
             expected.ConfirmAndRequest(true, () => expected, Send) == null && requests == 1,
             "one confirmed close request"
         );
+        var path = Path.Combine(LocalData.Root, "AppProtection-check.json");
+        var protection = new ReviewProtection(path);
+        protection.Reload();
+        check(
+            protection.Readable && protection.Contains("UNITY") && protection.Contains("Blender"),
+            "default creator protection"
+        );
+        check(protection.Save("Chrome.exe\n unity \nchrome") == null, "save app protection");
+        check(protection.Save(@"C:\Chrome.exe") != null, "reject a path in app protection");
+        var reopened = new ReviewProtection(path);
+        reopened.Reload();
+        check(
+            reopened.Readable && reopened.Contains("cHrOmE") && reopened.Names.Count() == 2,
+            "app protection persists"
+        );
+        File.WriteAllText(path, "{}");
+        reopened.Reload();
+        check(!reopened.Readable, "invalid preferences block close requests");
+        File.Delete(path);
+        var before = load.Measure(now.AddSeconds(-7), now);
+        var recovery = new RecoveryAttempt(expected, "Chrome", now, before);
+        check(
+            recovery.Observe(now.AddSeconds(3), false, load) == null,
+            "do not compare while window remains"
+        );
+        var unconfirmed = new RecoveryAttempt(expected, "Chrome", now, before);
+        check(
+            unconfirmed.Observe(now.AddSeconds(24), false, load).Complete,
+            "close unconfirmed timeout"
+        );
+        check(
+            !recovery.Observe(now.AddSeconds(3), true, load).Complete,
+            "window closed before process exit"
+        );
         var panel = new ReviewPanel(dashboard, load, _ => { }, () => { }, true);
         panel.Capture();
         sample.CPU = 86;
@@ -117,7 +158,37 @@ internal static partial class Desktop
         check(load.Count == 2 && load.Summary == "RAM · VRAM", "memory-only pressure");
         panel.Update();
         panel.Close();
-        load.Record(now.AddSeconds(8), new Meter());
+        load.Record(now.AddSeconds(9), sample);
+        var comparison = recovery.Observe(now.AddSeconds(9), true, load);
+        check(
+            comparison.Complete && comparison.Detail.Contains("CPU 94% → 18%"),
+            "measure before and after the closed window"
+        );
+        ReviewOutcomeHistory.Record(now.AddSeconds(9), comparison);
+        check(ReviewOutcomeHistory.Latest().Contains("CPU 94% → 18%"), "saved recovery outcome");
+        var intermittent = new LoadReview();
+        var delayed = new RecoveryAttempt(expected, "Chrome", now, before);
+        delayed.Observe(now.AddSeconds(3), true, intermittent);
+        intermittent.Record(now.AddSeconds(6), new Meter());
+        intermittent.Record(now.AddSeconds(9), sample);
+        check(
+            !delayed.Observe(now.AddSeconds(9), true, intermittent).Complete,
+            "wait through missing counters"
+        );
+        intermittent.Record(now.AddSeconds(12), sample);
+        var recovered = delayed.Observe(now.AddSeconds(14), true, intermittent);
+        check(
+            recovered.Complete && recovered.Detail.Contains("CPU 94% → 18%"),
+            "compare once the recent counters recover"
+        );
+        check(
+            before
+                .Compare(before with { Adapter = new VideoAdapterId(1, 2), Ram = null })
+                .Single()
+                .StartsWith("CPU ", StringComparison.Ordinal),
+            "exclude changed adapters and missing counters"
+        );
+        load.Record(now.AddSeconds(12), new Meter());
         check(
             load.Count == 0 && load.Resources.All(r => r.Fraction == null),
             "unknown sensors clear pressure"

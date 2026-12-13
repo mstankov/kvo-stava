@@ -14,7 +14,8 @@ internal record CoolingReading(
     FanChannel[] Fans,
     ulong? HardwareNs,
     ulong? SoftwareNs,
-    string Adapter = null
+    string Adapter = null,
+    VideoAdapterId? AdapterId = null
 );
 
 internal record CoolingView(
@@ -133,7 +134,7 @@ internal sealed class CoolingHistory
         }
         bool continuous =
             last != null && now.Time >= last.Time && (now.Time - last.Time).TotalSeconds <= 12;
-        if (last != null && last.Adapter != now.Adapter)
+        if (last != null && (last.Adapter != now.Adapter || last.AdapterId != now.AdapterId))
         {
             continuous = false;
             history.Clear();

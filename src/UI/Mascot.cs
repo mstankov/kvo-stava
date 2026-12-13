@@ -50,14 +50,23 @@ internal static class Mascot
         index += 4 * (set ?? Selected);
         if (pictures.TryGetValue(index, out var cached))
             return cached;
+        return pictures[index] = Decode(index, 256);
+    }
+
+    // The Settings grid displays 45 DIP thumbnails. Keep it separate from full-size avatars.
+    internal static BitmapImage Preview(int mood, int set) => Decode(set * 4 + mood, 144);
+
+    static BitmapImage Decode(int index, int width)
+    {
         using var stream = Resource(index, ".png");
         var image = new BitmapImage();
         image.BeginInit();
         image.CacheOption = BitmapCacheOption.OnLoad;
+        image.DecodePixelWidth = width;
         image.StreamSource = stream;
         image.EndInit();
         image.Freeze();
-        return pictures[index] = image;
+        return image;
     }
 }
 
@@ -71,6 +80,21 @@ internal static partial class Desktop
     static void UpdateMood()
     {
         var (level, reason) = Pressure.Describe(data);
+        var issue = ActiveIssue();
+        if (issue.Count > 0)
+        {
+            level = Math.Min(3, issue.Severity);
+            reason = WidgetIssueLabel(issue);
+        }
+        else if (
+            CurrentState is PlayState.Playing or PlayState.External
+            && reason.StartsWith("GPU ")
+            && reason.EndsWith("%")
+        )
+        {
+            level = 1;
+            reason = "Playing";
+        }
         if (level == candidate)
             repeat++;
         else
@@ -79,10 +103,10 @@ internal static partial class Desktop
             repeat = 1;
         }
         // Require two consecutive samples so the tray icon does not flicker.
-        if (previous >= 0 && previous != level && repeat < 2)
+        if (previous >= 0 && previous != level && repeat < 2 && issue.Severity < 3)
             return;
         Text("LoadReason", reason);
-        tray.Text = "KVO STAVA · " + Mascot.States[level] + " · " + reason;
+        tray.Text = "KVO STAVA · " + Translate(Mascot.States[level]) + " · " + reason;
         if (previous == level)
             return;
         previous = level;

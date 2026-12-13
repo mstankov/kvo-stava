@@ -1,10 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -16,20 +13,53 @@ internal static partial class Desktop
         t => t.ID,
         t => Policy.Load(t)
     );
-    static Dictionary<string, int> learned = new Dictionary<string, int>();
+    static readonly Dictionary<
+        (string Title, int Tier, string Context, string Source),
+        FrameEvidence
+    > learned = new();
+    static readonly Dictionary<
+        string,
+        (DateTime Time, FrameEnvironment Environment)
+    > frameContexts = new();
+    static GameIntent draftIntent;
 
-    static int Learned(Title t, int tier)
+    static string FrameSource =>
+        PresentMon.Enabled ? "PresentMon"
+        : File.Exists(Timing.Client) ? "FrameView"
+        : null;
+
+    static FrameEvidence Learned(Title title, Policy policy, int tier)
     {
-        string id = t.ID + "." + tier;
-        if (!learned.ContainsKey(id))
-            learned[id] = History.Suggest(t, tier);
-        return learned[id];
+        if (
+            !policy.Learn
+            || !policy.Measure
+            || LauncherOnly(title)
+            || FrameSource is not string source
+        )
+            return null;
+        var now = DateTime.UtcNow;
+        if (
+            !frameContexts.TryGetValue(title.ID, out var cached)
+            || now - cached.Time >= TimeSpan.FromSeconds(10)
+        )
+            frameContexts[title.ID] = cached = (now, FrameEnvironment.Observe(title, data));
+        if (cached.Environment == null)
+            return null;
+        string key = cached.Environment.LearningKey(policy);
+        var id = (title.ID, tier, key, source);
+        if (!learned.TryGetValue(id, out var found) || found?.Through < now)
+        {
+            if (learned.Count >= 60)
+                learned.Clear();
+            learned[id] = found = History.Suggest(title, tier, key, source);
+        }
+        return found;
     }
 
     static int Limit(Title t, int tier)
     {
         var cfg = settings[t.ID];
-        return cfg.Cap(t, tier, overrideMode < 0 ? Learned(t, tier) : 0);
+        return cfg.Cap(t, tier, overrideMode < 0 ? Learned(t, cfg, tier)?.Cap ?? 0 : 0);
     }
 
     static void Levels()
@@ -50,6 +80,12 @@ internal static partial class Desktop
     {
         editTitle = tracked ?? selected;
         var cfg = settings[editTitle.ID];
+        FillProfile(cfg);
+    }
+
+    static void FillProfile(Policy cfg)
+    {
+        draftIntent = cfg.Intent;
         Control<Slider>("Ceiling").Value = cfg.Top;
         Control<Slider>("Floor").Value = cfg.Min;
         Control<CheckBox>("Eco").IsChecked = cfg.Eco;
@@ -65,11 +101,14 @@ internal static partial class Desktop
 
     static void RefreshPerformance()
     {
+        if (page == 4)
+            RefreshGameTiles();
         if (page != 3 || editTitle == null)
             return;
         var d = data.Detail;
         var t = editTitle;
-        var cfg = settings[t.ID];
+        var dirty = ProfileDirty();
+        var cfg = dirty ? Draft() : settings[t.ID];
         ButtonNamed("SavePerf").Content = ProfileDirty() ? "Save changes" : "Save preferences";
         Text("PerfName", t.Installed ? t.Name : "Select a game in Games");
         Text("Temp", GpuDetails(data));
@@ -78,8 +117,8 @@ internal static partial class Desktop
         Text(
             "Core",
             "CPU "
-                + data.CPU
-                + "%   ·   Busiest thread "
+                + (data.CpuAvailable ? data.CPU + "%" : "—")
+                + "   ·   Busiest thread "
                 + (d.Peak < 0 ? "—" : d.Peak + "%")
                 + "   ·   GPU "
                 + (data.Valid ? data.GPU + "%" : "—")
@@ -93,7 +132,9 @@ internal static partial class Desktop
                 + " GPU   ·   "
                 + d.Processes.Summary(2)
         );
-        int suggestion = Learned(t, cfg.Tier(data, t));
+        int tier = cfg.Tier(data, t);
+        var evidence = Learned(t, cfg, tier);
+        int cap = cfg.Cap(t, tier, evidence?.Cap ?? 0);
         Text(
             "Timing",
             owner == t
@@ -102,9 +143,10 @@ internal static partial class Desktop
                             ? "Unreliable sample · gaps in frame timing"
                             : frameLine
                     )
-                : suggestion > 0 && cfg.Learn && cfg.Measure
-                    ? "History suggests " + suggestion + " FPS"
-                : "Next launch   ·   " + cfg.Cap(t, cfg.Tier(data, t), suggestion) + " FPS in Auto"
+                : dirty ? $"Unsaved · {Policy.Name(cfg.Intent)} · {cap} FPS launch cap"
+                : evidence != null && cap < cfg.Cap(t, tier, 0)
+                    ? $"{cap} FPS suggested cap · {evidence.Sessions} {FrameSource} sessions · {evidence.Latest.ToLocalTime():MMM d}"
+                : $"{Policy.Name(cfg.Intent)} · {cap} FPS launch cap"
         );
         Text(
             "Advice",
@@ -114,8 +156,11 @@ internal static partial class Desktop
                             ? "Sampling needs focused play. Settings restore after exit."
                             : advice
                     )
-                : t.Preview ? "Recommendation only. No settings are written for this title."
-                : "Auto adjusts the launch cap. A minimum is a preference, not guaranteed performance."
+                : LauncherOnly(t) ? "Open this title in its launcher. " + GameRequirement(t, data)
+                : cfg.IntentAdvice
+                    + " "
+                    + GameRequirement(t, data)
+                    + LearningAdvice(t, cfg, evidence)
         );
         bool free = t.Installed && tracked == null && !Session.Active;
         if (!t.Installed)
@@ -123,7 +168,7 @@ internal static partial class Desktop
             Text("Timing", "No game selected");
             Text("Advice", "You can monitor system load and background work without a game.");
         }
-        else if (t.Preview)
+        else if (LauncherOnly(t))
         {
             Text("Timing", "Launcher only · no frame limit will be applied");
         }
@@ -131,7 +176,7 @@ internal static partial class Desktop
             Text("Timing", SessionMessage(CurrentState));
         if (
             t.Installed
-            && !t.Preview
+            && !LauncherOnly(t)
             && owner == null
             && cfg.Measure
             && !File.Exists(Timing.Client)
@@ -139,7 +184,7 @@ internal static partial class Desktop
         )
             Text(
                 "Advice",
-                "No sampling tool detected. Connect PresentMon in Widget & app for FPS samples."
+                "No sampling tool detected. Connect PresentMon in Settings for FPS samples."
             );
         ButtonNamed("Vanilla").IsEnabled = t.Installed && free && running == null;
         ButtonNamed("QueueShot").IsEnabled =
@@ -152,7 +197,8 @@ internal static partial class Desktop
             queued ? "Cancel sample"
             : capture != null ? "Sampling…"
             : "Sample on return";
-        free &= !t.Preview;
+        free &= !LauncherOnly(t);
+        Control<System.Windows.Controls.Primitives.UniformGrid>("Presets").IsEnabled = free;
         ButtonNamed("SavePerf").IsEnabled = ButtonNamed("Defaults").IsEnabled = free;
         foreach (
             string id in new[]
@@ -170,14 +216,47 @@ internal static partial class Desktop
         Control<CheckBox>("Learn").IsEnabled = free && Check("Measure");
         ButtonNamed("QueueShot").Visibility =
             owner == t ? Visibility.Visible : Visibility.Collapsed;
-        ButtonNamed("Vanilla").Content = t.Preview ? "Open launcher" : "Launch unchanged";
+        ButtonNamed("Vanilla").Content = LauncherOnly(t) ? "Open launcher" : "Launch unchanged";
+        foreach (
+            var (name, intent) in new (string, GameIntent)[]
+            {
+                ("AutoPreset", GameIntent.Auto),
+                ("FastPreset", GameIntent.Fast),
+                ("WorkPreset", GameIntent.Work),
+                ("QuietPreset", GameIntent.Quiet),
+                ("PicturePreset", GameIntent.Picture),
+                ("BalancedPreset", GameIntent.Balanced),
+            }
+        )
+        {
+            var button = ButtonNamed(name);
+            button.Content = Policy.Name(intent);
+            button.ToolTip = new Policy(t) { Intent = intent }.IntentAdvice;
+            Highlight(name, draftIntent == intent);
+        }
     }
 
-    static void SavePreferences()
+    static string GameRequirement(Title t, Meter meter)
     {
-        if (editTitle == null || Session.Active)
-            return;
-        var p = new Policy(editTitle)
+        if (meter.Adapter?.Integrated == true)
+            return "Shared graphics memory varies with system RAM use.";
+        if (t.Need <= 0)
+            return "VRAM requirement unknown for this title.";
+        string available = meter.VramAvailable ? $" {meter.Free:0.0} GiB currently free." : "";
+        return $"Bundled estimate {t.Need} GiB dedicated VRAM · low confidence, settings unknown.{available}";
+    }
+
+    static string LearningAdvice(Title title, Policy preferences, FrameEvidence evidence)
+    {
+        if (!preferences.Measure || !preferences.Learn || evidence != null || FrameSource == null)
+            return "";
+        return frameContexts.TryGetValue(title.ID, out var cached) && cached.Environment != null
+            ? " A learned cap needs three recent matching sessions."
+            : " Learned caps need a readable game configuration, driver version and display mode.";
+    }
+
+    static Policy Draft() =>
+        new Policy(editTitle)
         {
             Top = (int)Control<Slider>("Ceiling").Value,
             Min = (int)Control<Slider>("Floor").Value,
@@ -186,9 +265,53 @@ internal static partial class Desktop
             Learn = Check("Learn"),
             Measure = Check("Measure"),
             Dynamic = Check("Dynamic"),
+            Intent = draftIntent,
         };
+
+    static void DraftProfile(bool reserve, bool eco) =>
+        DraftProfile(
+            eco ? GameIntent.Quiet
+            : reserve ? GameIntent.Work
+            : GameIntent.Fast
+        );
+
+    static void DraftProfile(GameIntent intent)
+    {
+        if (editTitle == null || Session.Active || LauncherOnly(editTitle))
+            return;
+        FillProfile(Draft().ForIntent(editTitle, intent));
+        Notify("Save the preferences to use this profile on the next launch.");
+    }
+
+    static void ApplyIntent(string name)
+    {
+        if (
+            selected == null
+            || !selected.Installed
+            || Session.Active
+            || LauncherOnly(selected)
+            || !Enum.TryParse<GameIntent>(name, true, out var intent)
+            || !Enum.IsDefined(intent)
+        )
+            throw new InvalidOperationException(
+                "The selected game or profile is no longer available."
+            );
+        var preferences = settings[selected.ID].ForIntent(selected, intent);
+        preferences.Save(selected);
+        settings[selected.ID] = preferences;
+        learned.Clear();
+        if (page == 3)
+            FillPerformance();
+    }
+
+    static void SavePreferences()
+    {
+        if (editTitle == null || Session.Active)
+            return;
+        var p = Draft();
         p.Save(editTitle);
         settings[editTitle.ID] = p;
+        learned.Clear();
         overrideMode = -1;
         FillPerformance();
         Notify("Saved for " + editTitle.Name);
@@ -196,6 +319,10 @@ internal static partial class Desktop
 
     static void BindPerformance()
     {
+        BindHome();
+        Wire("AutoPreset", () => DraftProfile(GameIntent.Auto));
+        Wire("PicturePreset", () => DraftProfile(GameIntent.Picture));
+        Wire("BalancedPreset", () => DraftProfile(GameIntent.Balanced));
         reference = ThermalReference.Load();
         Wire("SaveReference", SaveReference);
         Wire("ScanIncidents", ScanIncidents);
@@ -206,8 +333,13 @@ internal static partial class Desktop
         Control<Expander>("CoolDetails").Expanded += (_, _) => Safe(PaintCooling);
         Control<Grid>("CoolGraph").SizeChanged += (_, _) => Safe(PaintCooling);
         foreach (string id in new[] { "Ceiling", "Floor" })
-            Control<Slider>(id).ValueChanged += (s, e) => Levels();
-        Control<CheckBox>("Measure").Click += (s, e) => RefreshPerformance();
+            Control<Slider>(id).ValueChanged += (s, e) =>
+            {
+                Levels();
+                RefreshPerformance();
+            };
+        foreach (var key in new[] { "Eco", "Protect", "Learn", "Measure", "Dynamic" })
+            Control<CheckBox>(key).Click += (s, e) => RefreshPerformance();
         Wire("SavePerf", SavePreferences);
         Wire("Defaults", () =>
             Confirm("Reset preferences and learned samples for " + editTitle.Name + "?", () =>

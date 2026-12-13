@@ -90,7 +90,7 @@ internal static partial class Desktop
                     );
                 }
                 Line(
-                    (main ? "PRIMARY " : "DISPLAY ")
+                    (main ? L("PRIMARY ", "ОСНОВЕН ") : L("DISPLAY ", "ЕКРАН "))
                         + (i + 1)
                         + (
                             !screen.ModeKnown ? ""
@@ -134,10 +134,40 @@ internal static partial class Desktop
                         )
                         + (screen.HDR ? " nits" : "%");
                 Line(target, 12, Brushes.LightSteelBlue);
+                if (screen.CanManage)
+                {
+                    var jump = new Button
+                    {
+                        Content =
+                            profile?.Enabled == true
+                                ? L("Edit schedule", "График")
+                                : L("Find setup", "Настройване"),
+                        Height = 28,
+                        FontSize = 13,
+                        Margin = new Thickness(0, 7, 0, 0),
+                    };
+                    jump.Click += (_, _) =>
+                    {
+                        var match = Control<StackPanel>("DisplayRows")
+                            .Children.OfType<DockPanel>()
+                            .FirstOrDefault(row => Equals(row.Tag, screen.device));
+                        if (match == null)
+                        {
+                            Notify("Display changed. Refresh the list.");
+                            return;
+                        }
+                        match.BringIntoView();
+                        match.Children.OfType<Button>().FirstOrDefault()?.Focus();
+                        Fade(match);
+                    };
+                    content.Children.Add(jump);
+                }
                 host.Children.Add(
                     new Border
                     {
                         Background = Theme.Brush("CanvasBrush"),
+                        BorderBrush = Theme.Brush(main ? "Accent" : "ControlFill"),
+                        BorderThickness = new Thickness(1),
                         CornerRadius = new CornerRadius(10),
                         Margin = new Thickness(4),
                         Padding = new Thickness(12, 9, 12, 9),

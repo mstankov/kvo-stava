@@ -29,7 +29,7 @@ internal static partial class Desktop
     static void SaveUI()
     {
         if (!testing)
-            File.WriteAllLines(
+            SafeSave.Lines(
                 prefs,
                 new[] { motion ? "1" : "0", alerts ? "1" : "0", layout.ToString() }.Concat(
                     favorites
@@ -40,48 +40,46 @@ internal static partial class Desktop
 
     static void Fade(UIElement element)
     {
-        if (element != null && !testing && motion && SystemParameters.ClientAreaAnimation)
+        if (element is { IsVisible: true } && CanAnimate)
             element.BeginAnimation(
                 UIElement.OpacityProperty,
-                new DoubleAnimation(.55, 1, TimeSpan.FromMilliseconds(165))
+                new DoubleAnimation(.72, 1, TimeSpan.FromMilliseconds(170))
                 {
                     FillBehavior = FillBehavior.Stop,
                 }
             );
     }
 
-    static void Plot()
-    {
-        var plot = Control<Grid>("Plot");
-        foreach (var pair in new[] { cpus, gpus })
-        {
-            var pts = new PointCollection();
-            int k = 31 - pair.Count;
-            foreach (var v in pair)
-                pts.Add(
-                    new Point(
-                        plot.ActualWidth * k++ / 30,
-                        2 + Math.Max(0, plot.ActualHeight - 4) * (1 - v * .01)
-                    )
-                );
-            Control<System.Windows.Shapes.Polyline>(pair == cpus ? "TrendC" : "TrendG").Points =
-                pts;
-        }
-    }
-
     static void SwitchState(string name, bool active)
     {
         var button = ButtonNamed(name);
-        button.Tag = active ? "On" : "Off";
-        button.Content = button.Tag;
+        string state = active ? "On" : "Off";
+        if (
+            button.Tag is string old
+            && old != state
+            && button.IsVisible
+            && CanAnimate
+            && button.Template?.FindName("Dot", button) is FrameworkElement knob
+        )
+        {
+            var slide = new TranslateTransform();
+            knob.RenderTransform = slide;
+            slide.BeginAnimation(TranslateTransform.XProperty, Ease(active ? -22 : 22, 0, 170));
+        }
+        button.Tag = state;
+        button.Content = active ? L("On", "Вкл.") : L("Off", "Изкл.");
+        System.Windows.Automation.AutomationProperties.SetItemStatus(
+            button,
+            (string)button.Content
+        );
     }
 
     static void UpdateShell()
     {
         ButtonNamed("Widget").Content =
-            pass ? "Unlock widget"
-            : widget.IsVisible ? "Focus widget"
-            : "Show widget";
+            pass ? L("Unlock widget", "Отключи")
+            : widget.IsVisible ? L("Focus widget", "Към уиджета")
+            : L("Show widget", "Уиджет");
         if (page == 0)
         {
             var displayed = tracked ?? running ?? selected;
@@ -92,12 +90,11 @@ internal static partial class Desktop
             Text(
                 "CapLabel",
                 tracked != null ? "LAUNCH CAP"
-                    : selected.Preview ? "SUGGESTION"
+                    : LauncherOnly(selected) ? "SUGGESTION"
                     : "NEXT LAUNCH CAP"
             );
             PaintHealth(ButtonNamed("PowerAction"), Control<TextBlock>("Power"), false);
             Text("Memory", data.TotalRam > 0 ? data.Ram.ToString("0.0") + " GiB" : "—");
-            Plot();
         }
         if (page == 1)
         {
@@ -114,7 +111,7 @@ internal static partial class Desktop
                     : "Automatic schedule" + (status == "" ? "" : "   ·   " + status)
             );
         }
-        if (page == 3)
+        if (page == 7)
         {
             Text("Tasks", data.Detail.Processes.Summary(5));
             performanceRanks.Paint(data.Detail);
@@ -123,14 +120,14 @@ internal static partial class Desktop
             return;
         Text(
             "WidgetState",
-            (enabled ? Friendly(model) : "Hidden")
+            (enabled ? Friendly(model) : L("Hidden", "Скрит"))
                 + "   ·   "
                 + (int)widget.Width
                 + " × "
                 + (int)widget.Height
                 + "   ·   "
                 + opacity
-                + "% opacity"
+                + L("% opacity", "% непрозрачност")
         );
         ButtonNamed("Backend").Content =
             PresentMon.Enabled ? "Disconnect PresentMon"
@@ -138,13 +135,17 @@ internal static partial class Desktop
             : "Connect PresentMon";
         SwitchState("VisibilityToggle", enabled);
         SwitchState("PinWidget", widget.Topmost);
-        SwitchState("FoldWidget", Compact);
+        ButtonNamed("SizeChoice").Content = WidgetView.ToString();
         SwitchState("Pass", pass);
         ButtonNamed("AlphaWidget").Content = opacity + "%";
-        foreach (var n in new[] { "MoveWidget", "PinWidget", "FoldWidget", "AlphaWidget", "Pass" })
+        foreach (var n in new[] { "MoveWidget", "PinWidget", "SizeChoice", "AlphaWidget", "Pass" })
             ButtonNamed(n).IsEnabled = enabled;
         ButtonNamed("MoveWidget").IsEnabled = enabled && Forms.Screen.AllScreens.Length > 1;
         SwitchState("Alerts", alerts);
+        SwitchState("CriticalSound", criticalSound);
+        SwitchState("Logging", DiagnosticsLog.Enabled);
+        SwitchState("MemoryBudget", preferBudget);
+        Text("MemoryHint", MemoryHint());
         SwitchState("Motion", motion);
         for (int i = 0; i < 3; i++)
             Highlight(new[] { "Adaptive", "Gaming", "WorkMode" }[i], layout == i);
@@ -227,13 +228,57 @@ internal static partial class Desktop
         dashboard.PreviewKeyDown += (s, e) =>
             Safe(() =>
             {
+                if (
+                    Keyboard.Modifiers == ModifierKeys.Control
+                    && (e.Key == Key.E || e.Key == Key.S && page is 1 or 3)
+                )
+                {
+                    e.Handled = true;
+                    if (e.IsRepeat)
+                        return;
+                    if (e.Key == Key.E)
+                        OpenExports(page == 7 ? ExportKind.Csv : ExportKind.Incidents);
+                    else if (page == 1)
+                    {
+                        if (PeriodDirty())
+                            SaveLevels();
+                        else
+                            Notify(L("No changes to save.", "Няма промени за запис."));
+                    }
+                    else if (Session.Active || editTitle == null)
+                        Notify(
+                            L(
+                                "Finish the current session before saving.",
+                                "Приключете текущата сесия преди запис."
+                            )
+                        );
+                    else if (ProfileDirty())
+                        SavePreferences();
+                    else
+                        Notify(L("No changes to save.", "Няма промени за запис."));
+                    return;
+                }
                 if (e.Key == Key.Escape)
                 {
-                    if (page == 4 && Control<TextBox>("Search").Text != "")
+                    if (Control<StackPanel>("SetupPage").IsVisible)
+                        Tab(0);
+                    else if (page == 4 && Control<TextBox>("Search").Text != "")
                         Control<TextBox>("Search").Clear();
                     else
                         Hide();
                     e.Handled = true;
+                }
+                if (Keyboard.Modifiers == ModifierKeys.Control && e.Key is Key.H or Key.R)
+                {
+                    e.Handled = true;
+                    if (!e.IsRepeat)
+                    {
+                        if (e.Key == Key.H)
+                            Tab(6);
+                        else
+                            OpenReview(dashboard);
+                    }
+                    return;
                 }
                 if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
                 {
@@ -246,6 +291,20 @@ internal static partial class Desktop
                 }
             });
         Control<TextBox>("Search").TextChanged += (s, e) => Safe(Library);
+        dashboard.SizeChanged += (_, e) =>
+        {
+            if (!e.HeightChanged)
+                return;
+            bool small = e.NewSize.Height < 700;
+            ButtonNamed("Avatar").Height = Control<Image>("Mascot").Height = small ? 58 : 86;
+            Control<Border>("GameSurface").Padding = small
+                ? new Thickness(17, 9, 17, 9)
+                : new Thickness(21, 15, 21, 15);
+            Control<Border>("Poster").Height = small ? 172 : 202;
+            Control<Border>("Signal").Padding = small
+                ? new Thickness(14, 7, 14, 7)
+                : new Thickness(16, 12, 16, 12);
+        };
         Control<Grid>("Plot").SizeChanged += (s, e) => Plot();
         Wire("Backend", () =>
         {
@@ -268,11 +327,7 @@ internal static partial class Desktop
         Wire("Rescan", () => ScanGames(null));
         Wire("AddGame", AddGame);
         Wire("Dismiss", DismissWelcome);
-        Wire("Begin", () =>
-        {
-            DismissWelcome();
-            Tab(4);
-        });
+        Wire("Begin", StartSetup);
         Wire("ClearFilters", () =>
         {
             starOnly = recentOnly = false;
@@ -312,7 +367,7 @@ internal static partial class Desktop
             UpdateShell();
         });
         Wire("Pass", TogglePass);
-        foreach (var id in new[] { "Move", "Pin", "Fold", "Alpha" })
+        foreach (var id in new[] { "Move", "Pin", "Alpha" })
             Wire(id + "Widget", () =>
             {
                 WidgetButton(id).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -373,7 +428,7 @@ internal static partial class Desktop
             Show();
         });
         menu.Items.Add(new Forms.ToolStripSeparator());
-        add("Activity and recovery", () =>
+        add("History and recovery", () =>
         {
             Show();
             Tab(2);
@@ -383,7 +438,7 @@ internal static partial class Desktop
             record.Text = DiagnosticsLog.Enabled
                 ? DiagnosticsLog.Error == null
                     ? "Stop sensor logging"
-                    : "Sensor log error � Stop logging"
+                    : "Sensor log error · Stop logging"
                 : "Start local sensor logging";
         record.Click += (_, _) =>
             Safe(() =>

@@ -50,13 +50,15 @@ internal sealed partial class ProcessWindow
                 }
             )
         );
+        Desktop.TranslateDialog(window);
+        table.Columns[0].Header = Desktop.L("Process", "Процес");
         query = Find<TextBox>("Query");
         var pause = Find<Button>("PauseList");
         pause.Style = (Style)parent.FindResource(typeof(Button));
         pause.Click += (_, _) =>
         {
             paused = !paused;
-            pause.Content = paused ? "Resume updates" : "Pause updates";
+            pause.Content = Desktop.Translate(paused ? "Resume updates" : "Pause updates");
             if (!paused)
                 refresh();
         };
@@ -166,11 +168,14 @@ internal sealed partial class ProcessWindow
             scroll?.ScrollToVerticalOffset(resetScroll ? 0 : offset);
         if (selected != null)
             table.SelectedItem = rows.FirstOrDefault(r => r.Pid == selected);
-        Find<TextBlock>("Count").Text = $"{rows.Length} of {snapshot.Rows.Length}";
+        Find<TextBlock>("Count").Text = Desktop.L(
+            $"{rows.Length} of {snapshot.Rows.Length}",
+            $"{rows.Length} от {snapshot.Rows.Length}"
+        );
         Find<TextBlock>("Empty").Text =
             rows.Length > 0 ? ""
-            : snapshot.Rows.Length == 0 ? "No readings available"
-            : "No matching processes";
+            : snapshot.Rows.Length == 0 ? Desktop.L("No readings available", "Липсват данни")
+            : Desktop.L("No matching processes", "Няма съвпадения");
     }
 }
 

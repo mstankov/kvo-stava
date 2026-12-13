@@ -9,7 +9,8 @@
   WindowStartupLocation="CenterScreen"
   Background="{DynamicResource CanvasBrush}"
   Foreground="#F3F5FA"
-  FontFamily="Segoe UI"
+  FontFamily="Segoe UI Variable Text, Segoe UI"
+  Typography.NumeralAlignment="Tabular"
   FontSize="14"
   UseLayoutRounding="True"
   TextOptions.TextFormattingMode="Display"
@@ -55,7 +56,7 @@
                   Value="{DynamicResource Accent}"
                 /><Setter TargetName="box" Property="BorderThickness" Value="2" />
               </Trigger><Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="box" Property="Opacity" Value=".78" />
+                <Setter TargetName="box" Property="Opacity" Value=".90" />
               </Trigger><Trigger Property="IsPressed" Value="True">
                 <Setter TargetName="box" Property="Opacity" Value=".56" />
               </Trigger><Trigger Property="IsEnabled" Value="False">
@@ -76,6 +77,11 @@
             <Border Name="Track" Background="#495568" CornerRadius="12" Height="22" Padding="3">
               <Ellipse Name="Dot" Fill="White" Width="16" HorizontalAlignment="Left" />
             </Border><ControlTemplate.Triggers>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Track" Property="BorderBrush" Value="White" />
+                <Setter TargetName="Track" Property="BorderThickness" Value="2" />
+                <Setter TargetName="Track" Property="Padding" Value="1" />
+              </Trigger>
               <Trigger Property="Tag" Value="On">
                 <Setter
                   TargetName="Track"
@@ -113,6 +119,11 @@
                 <Ellipse Name="Dot" Fill="White" Width="12" HorizontalAlignment="Left" />
               </Border><ContentPresenter VerticalAlignment="Center" />
             </DockPanel><ControlTemplate.Triggers>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Track" Property="BorderBrush" Value="White" />
+                <Setter TargetName="Track" Property="BorderThickness" Value="2" />
+                <Setter TargetName="Track" Property="Padding" Value="1" />
+              </Trigger>
               <Trigger Property="IsChecked" Value="True">
                 <Setter
                   TargetName="Track"
@@ -189,7 +200,7 @@
       </Setter>
     </Style>
     <Style x:Key="Hint" TargetType="TextBlock">
-      <Setter Property="Foreground" Value="#ABB5C9" /><Setter
+      <Setter Property="Foreground" Value="#BDCAE0" /><Setter
         Property="FontSize"
         Value="13"
       /><Setter Property="TextWrapping" Value="Wrap" />
@@ -257,7 +268,7 @@
       <ColumnDefinition Width="188" /><ColumnDefinition />
     </Grid.ColumnDefinitions>
     <DockPanel Background="{DynamicResource Rail}" LastChildFill="False">
-      <StackPanel DockPanel.Dock="Top" Margin="14,26,14,0">
+      <StackPanel DockPanel.Dock="Top" Margin="14,18,14,0">
         <StackPanel Margin="0,0,0,16">
           <Button
             Name="Avatar"
@@ -286,55 +297,69 @@
             Margin="0,3,0,0"
           />
         </StackPanel>
-        <Button Name="PlayTab" Height="44" Margin="0,3" HorizontalContentAlignment="Left">
+        <Button Name="PlayTab" Height="40" Margin="0,2" HorizontalContentAlignment="Left">
           <StackPanel Orientation="Horizontal">
             <TextBlock FontFamily="Segoe MDL2 Assets" Margin="5,3,12,0">
               &#xE80F;
-            </TextBlock><TextBlock>Overview</TextBlock>
+            </TextBlock><TextBlock>Home</TextBlock>
           </StackPanel>
         </Button>
-        <Button Name="LibraryTab" Height="44" Margin="0,3" HorizontalContentAlignment="Left">
+        <Button Name="LibraryTab" Height="40" Margin="0,2" HorizontalContentAlignment="Left">
           <StackPanel Orientation="Horizontal">
             <TextBlock FontFamily="Segoe MDL2 Assets" Margin="5,3,12,0">
               &#xE7FC;
             </TextBlock><TextBlock>Games</TextBlock>
           </StackPanel>
         </Button>
-        <Button Name="PerfTab" Height="44" Margin="0,3" HorizontalContentAlignment="Left">
+        <Border Background="#30A0B4CD" Height="1" Margin="9,5" />
+        <Button Name="MonitorTab" Height="40" Margin="0,2" HorizontalContentAlignment="Left">
           <StackPanel Orientation="Horizontal">
             <TextBlock FontFamily="Segoe MDL2 Assets" Margin="5,3,12,0">
               &#xE9D9;
-            </TextBlock><TextBlock>Performance</TextBlock>
+            </TextBlock><TextBlock>Monitor</TextBlock>
           </StackPanel>
         </Button>
-        <Button Name="ScreenTab" Height="44" Margin="0,3" HorizontalContentAlignment="Left">
+        <Button
+          Name="HealthTab"
+          ToolTip="Health  (Ctrl+H)"
+          Height="40"
+          Margin="0,2"
+          HorizontalContentAlignment="Left"
+        >
+          <StackPanel Orientation="Horizontal">
+            <TextBlock FontFamily="Segoe MDL2 Assets" Margin="5,3,12,0">
+              &#xE95E;
+            </TextBlock><TextBlock>Health</TextBlock>
+          </StackPanel>
+        </Button>
+        <Button Name="ScreenTab" Height="40" Margin="0,2" HorizontalContentAlignment="Left">
           <StackPanel Orientation="Horizontal">
             <TextBlock FontFamily="Segoe MDL2 Assets" Margin="5,3,12,0">
               &#xE7F4;
             </TextBlock><TextBlock>Displays</TextBlock>
           </StackPanel>
         </Button>
-        <Button Name="MoreTab" Height="44" Margin="0,3" HorizontalContentAlignment="Left">
+        <Button Name="MoreTab" Height="40" Margin="0,2" HorizontalContentAlignment="Left">
           <StackPanel Orientation="Horizontal">
             <TextBlock FontFamily="Segoe MDL2 Assets" Margin="5,3,12,0">
               &#xE81C;
-            </TextBlock><TextBlock>Activity</TextBlock>
+            </TextBlock><TextBlock>History</TextBlock>
           </StackPanel>
         </Button>
-        <Button Name="SettingsTab" Height="44" Margin="0,3" HorizontalContentAlignment="Left">
+        <Border Background="#30A0B4CD" Height="1" Margin="9,5" />
+        <Button Name="SettingsTab" Height="40" Margin="0,2" HorizontalContentAlignment="Left">
           <StackPanel Orientation="Horizontal">
             <TextBlock FontFamily="Segoe MDL2 Assets" Margin="5,3,12,0">
               &#xE713;
-            </TextBlock><TextBlock>Widget &amp; app</TextBlock>
+            </TextBlock><TextBlock>Settings</TextBlock>
           </StackPanel>
         </Button>
       </StackPanel><StackPanel DockPanel.Dock="Bottom" Margin="20,0,20,24">
         <TextBlock Name="Live" Foreground="{DynamicResource Accent}" /><TextBlock
+          Name="BuildVersion"
           Style="{StaticResource Hint}"
           Margin="0,5,0,0"
-        >
-          v0.3.0 · Martin Stankov
-        </TextBlock>
+        />
       </StackPanel>
     </DockPanel>
     <Grid Grid.Column="1" Margin="28,22,22,14">
@@ -352,7 +377,23 @@
           Content="Show widget"
           Width="155"
           DockPanel.Dock="Right"
-        /><TextBlock Name="Heading" FontWeight="SemiBold" FontSize="28" />
+        /><Button
+          Name="AllIssues"
+          AutomationProperties.Name="View current issues"
+          Tag="&#xE7BA;"
+          DockPanel.Dock="Right"
+          Margin="0,0,10,0"
+          ToolTip="View current issues"
+          Visibility="Collapsed"
+        /><StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
+          <TextBlock Name="Heading" FontWeight="SemiBold" FontSize="25" />
+          <TextBlock
+            Name="PageContext"
+            Foreground="#C3CFE3"
+            FontSize="13"
+            TextTrimming="CharacterEllipsis"
+          />
+        </StackPanel>
       </DockPanel>
       <ScrollViewer
         Name="Scroll"
@@ -361,46 +402,118 @@
         HorizontalScrollBarVisibility="Disabled"
       >
         <Grid Margin="0,0,9,0">
+          <StackPanel Name="SetupPage">
+            <Border Background="{DynamicResource Surface}" CornerRadius="16" Padding="26">
+              <StackPanel>
+                <UniformGrid Rows="1" Columns="4" Name="ProgressSteps" Height="4" Margin="0,0,0,14">
+                  <Border Margin="0,0,4,0" CornerRadius="2" /><Border
+                    Margin="0,0,4,0"
+                    CornerRadius="2"
+                  /><Border Margin="0,0,4,0" CornerRadius="2" /><Border CornerRadius="2" />
+                </UniformGrid>
+                <TextBlock
+                  Name="StepLabel"
+                  FontSize="13"
+                  Foreground="{DynamicResource Accent}"
+                  FontWeight="SemiBold"
+                />
+                <TextBlock
+                  Name="StepTitle"
+                  FontSize="24"
+                  FontWeight="SemiBold"
+                  Margin="0,10,0,12"
+                />
+                <TextBlock
+                  Name="StepHint"
+                  Style="{StaticResource Hint}"
+                  TextWrapping="Wrap"
+                  Margin="0,0,0,14"
+                />
+                <StackPanel Name="SetupBody" MinHeight="170" />
+                <DockPanel Margin="0,18,0,0" LastChildFill="False">
+                  <Button
+                    Name="StepNext"
+                    DockPanel.Dock="Right"
+                    Background="{DynamicResource Accent}"
+                    Foreground="#0E1920"
+                    MinWidth="118"
+                    Content="Next"
+                  />
+                  <Button
+                    Name="StepBack"
+                    Content="Back"
+                    DockPanel.Dock="Right"
+                    Margin="0,0,8,0"
+                    MinWidth="84"
+                  />
+                  <Button Name="StepSkip" Content="Skip setup" Background="Transparent" />
+                </DockPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
           <StackPanel Name="Play">
             <Border
-              Name="Welcome"
-              CornerRadius="10"
-              Background="#302E46"
-              Padding="16"
+              Name="Signal"
+              BorderThickness="3,0,0,0"
+              BorderBrush="{DynamicResource Accent}"
+              CornerRadius="12"
+              Background="{DynamicResource Rail}"
+              Padding="16,12"
               Margin="0,0,0,12"
             >
               <DockPanel>
                 <Button
-                  Name="Dismiss"
-                  Content="×"
+                  Name="SignalAction"
                   DockPanel.Dock="Right"
-                  ToolTip="Dismiss welcome"
-                  Width="34"
-                  Margin="6,0,0,0"
-                /><Button Name="Begin" Content="Choose game" DockPanel.Dock="Right" /><TextBlock
-                  Name="Intro"
+                  VerticalAlignment="Center"
+                  Margin="14,0,0,0"
+                />
+                <TextBlock
+                  Name="SignalIcon"
+                  FontFamily="Segoe MDL2 Assets"
+                  FontSize="23"
                   VerticalAlignment="Center"
                   Margin="0,0,14,0"
-                  TextWrapping="Wrap"
                 />
+                <StackPanel>
+                  <TextBlock
+                    Name="SignalLevel"
+                    FontWeight="SemiBold"
+                    FontSize="11"
+                    Margin="0,0,0,3"
+                  />
+                  <TextBlock
+                    Name="SignalTitle"
+                    FontSize="20"
+                    FontWeight="SemiBold"
+                    TextWrapping="Wrap"
+                  />
+                  <TextBlock
+                    Name="SignalDetail"
+                    Style="{StaticResource Hint}"
+                    TextWrapping="Wrap"
+                  />
+                </StackPanel>
               </DockPanel>
             </Border>
             <Border
-              Background="{DynamicResource Surface}"
+              Name="GameSurface"
               CornerRadius="14"
+              BorderBrush="#18ACC9ED"
+              BorderThickness="1"
               Padding="21,15"
               Margin="0,0,0,14"
             >
               <StackPanel>
                 <Grid>
                   <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="178" /><ColumnDefinition />
+                    <ColumnDefinition Width="126" /><ColumnDefinition />
                   </Grid.ColumnDefinitions>
                   <Border
                     Name="Poster"
                     CornerRadius="10"
                     Background="#343951"
-                    Height="262"
+                    Height="202"
                     VerticalAlignment="Top"
                   >
                     <TextBlock
@@ -410,7 +523,7 @@
                       HorizontalAlignment="Center"
                     />
                   </Border>
-                  <StackPanel Grid.Column="1" Margin="24,0,0,0">
+                  <StackPanel Grid.Column="1" Margin="18,0,0,0">
                     <DockPanel>
                       <Button
                         Name="Pick"
@@ -428,7 +541,7 @@
                         TextWrapping="Wrap"
                       />
                     </DockPanel>
-                    <DockPanel Margin="0,9,0,2">
+                    <DockPanel Margin="0,4,0,2">
                       <TextBlock
                         Name="Cap"
                         FontSize="32"
@@ -442,39 +555,7 @@
                       </StackPanel>
                     </DockPanel>
                     <TextBlock Name="Why" TextWrapping="Wrap" Margin="0,3,0,7" />
-                    <Border
-                      Name="AutoRow"
-                      Background="{DynamicResource CanvasBrush}"
-                      CornerRadius="9"
-                      Padding="3"
-                      Margin="0,5"
-                    >
-                      <UniformGrid Rows="1">
-                        <Button
-                          Name="Auto"
-                          Content="Auto"
-                          FontSize="13"
-                          ToolTip="Choose from current system load"
-                        /><Button
-                          Name="Max"
-                          Content="Maximum"
-                          FontSize="13"
-                          ToolTip="Prioritize the game"
-                        /><Button
-                          Name="Shared"
-                          Content="Shared"
-                          FontSize="13"
-                          ToolTip="Keep room for editors"
-                        /><Button
-                          Name="Heavy"
-                          Content="Heavy load"
-                          FontSize="13"
-                          ToolTip="Reserve more resources for work"
-                        />
-                      </UniformGrid>
-                    </Border>
-                    <TextBlock Name="Method" Style="{StaticResource Hint}" MinHeight="39" />
-                    <UniformGrid Name="LaunchRow" Rows="1" Margin="-3,5">
+                    <UniformGrid Name="LaunchRow" Rows="1" Margin="-3,0,-3,6">
                       <Button
                         Name="Launch"
                         Tag="&#xE768;"
@@ -485,7 +566,7 @@
                       /><Button
                         Name="Normal"
                         Background="Transparent"
-                        Content="Unchanged"
+                        Content="As installed"
                         Margin="3"
                         FontSize="13"
                         ToolTip="Open without changing FPS limits"
@@ -494,10 +575,52 @@
                         Background="Transparent"
                         FontSize="12"
                         Tag="&#xE713;"
-                        Content="Preferences"
+                        Content="Game profile"
                         Margin="3"
                       />
                     </UniformGrid>
+                    <Expander
+                      Name="Overrides"
+                      Header="One-time FPS override"
+                      Foreground="{DynamicResource Secondary}"
+                    >
+                      <Border
+                        Name="AutoRow"
+                        Background="{DynamicResource CanvasBrush}"
+                        CornerRadius="9"
+                        Padding="3"
+                        Margin="0,5"
+                      >
+                        <UniformGrid Rows="1">
+                          <Button
+                            Name="Auto"
+                            Content="Auto"
+                            FontSize="13"
+                            ToolTip="Choose from current system load"
+                          /><Button
+                            Name="Max"
+                            Content="Maximum"
+                            FontSize="13"
+                            ToolTip="Prioritize the game"
+                          /><Button
+                            Name="Shared"
+                            Content="Shared"
+                            FontSize="13"
+                            ToolTip="Keep room for editors"
+                          /><Button
+                            Name="Heavy"
+                            Content="Heavy load"
+                            FontSize="13"
+                            ToolTip="Reserve more resources for work"
+                          />
+                        </UniformGrid>
+                      </Border>
+                    </Expander><TextBlock
+                      Name="Method"
+                      Style="{StaticResource Hint}"
+                      MinHeight="20"
+                      TextWrapping="Wrap"
+                    />
                   </StackPanel>
                 </Grid>
               </StackPanel>
@@ -505,13 +628,16 @@
             <Border
               Background="{DynamicResource Surface}"
               CornerRadius="14"
-              Padding="21,15"
+              BorderBrush="#18ACC9ED"
+              BorderThickness="1"
+              Padding="19,10"
               Margin="0,0,0,14"
             >
               <StackPanel>
                 <DockPanel>
                   <Button
                     Name="PowerAction"
+                    AutomationProperties.Name="Open Windows power and battery settings"
                     DockPanel.Dock="Right"
                     Height="30"
                     Background="Transparent"
@@ -532,14 +658,23 @@
                     </StackPanel>
                   </Button><Button
                     DockPanel.Dock="Right"
+                    Name="GoMonitor"
+                    Content="Monitor"
+                    Tag="&#xE9D9;"
+                    Height="29"
+                    FontSize="13"
+                    Background="Transparent"
+                  /><Button
+                    DockPanel.Dock="Right"
                     Name="ReviewLoad"
+                    ToolTipService.InitialShowDelay="300"
                     Content="Review load"
                     FontSize="12"
                     Height="29"
                     Tag="&#xE9D9;"
                     Margin="4,0"
                   /><TextBlock FontWeight="SemiBold" FontSize="18" Margin="0,0,0,5">
-                    System load
+                    Live readings
                   </TextBlock>
                 </DockPanel>
                 <UniformGrid Rows="1" Margin="-3,5">
@@ -625,43 +760,72 @@
                     </StackPanel>
                   </DockPanel>
                 </UniformGrid>
-                <Grid>
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition /><ColumnDefinition Width="0.85*" />
-                  </Grid.ColumnDefinitions><ContentControl
-                    Grid.Column="1"
-                    Name="MainRanks"
-                    ToolTip="Top processes · hover a row for its process ID"
-                    HorizontalContentAlignment="Stretch"
-                    Margin="18,6,0,0"
-                  /><Grid Name="Plot" Height="83" ClipToBounds="True" Margin="0,8">
-                    <Border BorderBrush="#343D52" BorderThickness="0,1" /><Border
-                      Height="1"
-                      Background="#343D52"
-                    /><Polyline
-                      Name="TrendC"
-                      Stroke="{DynamicResource Secondary}"
-                      StrokeThickness="2"
-                    /><Polyline
-                      Name="TrendG"
-                      Stroke="{DynamicResource Accent}"
-                      StrokeThickness="2"
-                    />
-                  </Grid>
-                </Grid><DockPanel>
-                  <TextBlock DockPanel.Dock="Right" Style="{StaticResource Hint}">
-                    90 s trend · Top processes
-                  </TextBlock><TextBlock
-                    Name="Editors"
-                    TextTrimming="CharacterEllipsis"
-                    TextWrapping="NoWrap"
-                    Style="{StaticResource Hint}"
-                  />
-                </DockPanel>
               </StackPanel>
+            </Border>
+            <Border
+              Background="{DynamicResource Surface}"
+              CornerRadius="14"
+              BorderBrush="#18ACC9ED"
+              BorderThickness="1"
+              Padding="20,16"
+              Margin="0,0,0,14"
+            >
+              <StackPanel>
+                <DockPanel>
+                  <TextBlock
+                    Name="Editors"
+                    DockPanel.Dock="Right"
+                    Style="{StaticResource Hint}"
+                    TextTrimming="CharacterEllipsis"
+                    MaxWidth="330"
+                  /><TextBlock FontWeight="SemiBold" FontSize="17">Top applications</TextBlock>
+                </DockPanel><ContentControl
+                  Name="MainRanks"
+                  ToolTip="Top processes · hover a row for its process ID"
+                  HorizontalContentAlignment="Stretch"
+                  Margin="0,10,0,0"
+                />
+              </StackPanel>
+            </Border>
+            <Border
+              Name="Welcome"
+              CornerRadius="10"
+              Background="{DynamicResource SelectedFill}"
+              Padding="16"
+              Margin="0,0,0,12"
+            >
+              <DockPanel>
+                <Button
+                  Name="Dismiss"
+                  Content="×"
+                  DockPanel.Dock="Right"
+                  ToolTip="Dismiss welcome"
+                  Width="34"
+                  Margin="6,0,0,0"
+                /><Button Name="Begin" Content="Set up" DockPanel.Dock="Right" /><TextBlock
+                  Name="Intro"
+                  VerticalAlignment="Center"
+                  Margin="0,0,14,0"
+                  TextWrapping="Wrap"
+                />
+              </DockPanel>
             </Border>
           </StackPanel>
           <StackPanel Name="Library">
+            <DockPanel Margin="0,0,0,12">
+              <Button
+                Name="OpenProfile"
+                Tag="&#xE713;"
+                DockPanel.Dock="Right"
+                Content="Edit profile"
+              /><TextBlock
+                Name="LibrarySelection"
+                TextTrimming="CharacterEllipsis"
+                Margin="0,0,12,0"
+                FontSize="17"
+                VerticalAlignment="Center"
+              />
+            </DockPanel>
             <DockPanel Margin="0,0,0,12">
               <Button
                 Name="AddGame"
@@ -701,6 +865,7 @@
                 DockPanel.Dock="Right"
               /><TextBlock VerticalAlignment="Center" Margin="0,0,10,0" Text="Search" /><TextBox
                 Name="Search"
+                AutomationProperties.Name="Search by game name"
                 Background="{DynamicResource ControlFill}"
                 Foreground="White"
                 CaretBrush="White"
@@ -715,10 +880,107 @@
               Name="Tiles"
             />
           </StackPanel>
-          <StackPanel Name="Perf">
+          <StackPanel Name="Health">
             <Border
               Background="{DynamicResource Surface}"
               CornerRadius="14"
+              BorderBrush="#18ACC9ED"
+              BorderThickness="1"
+              Padding="20,16"
+              Margin="0,0,0,14"
+            >
+              <StackPanel>
+                <DockPanel Margin="0,0,0,10">
+                  <Button
+                    Name="Timeline"
+                    Tag="&#xE823;"
+                    Content="Timeline"
+                    DockPanel.Dock="Right"
+                    Margin="8,0,0,0"
+                  /><Button
+                    Name="Trends"
+                    Content="Trends"
+                    Tag="&#xE9D9;"
+                    DockPanel.Dock="Right"
+                  /><TextBlock
+                    Text="Current issues"
+                    FontSize="18"
+                    FontWeight="SemiBold"
+                    VerticalAlignment="Center"
+                  />
+                </DockPanel><StackPanel Name="IssueRows" />
+              </StackPanel>
+            </Border>
+            <Border
+              Background="{DynamicResource Surface}"
+              CornerRadius="14"
+              BorderBrush="#18ACC9ED"
+              BorderThickness="1"
+              Padding="20,14"
+              Margin="0,0,0,14"
+            >
+              <StackPanel>
+                <DockPanel>
+                  <Button
+                    Name="HealthReview"
+                    Content="Review apps"
+                    Tag="&#xE9D9;"
+                    DockPanel.Dock="Right"
+                  />
+                  <TextBlock
+                    Text="System snapshot"
+                    FontSize="18"
+                    FontWeight="SemiBold"
+                    VerticalAlignment="Center"
+                  />
+                </DockPanel>
+                <UniformGrid Rows="1" Margin="0,10,0,14">
+                  <StackPanel Margin="0,0,10,0">
+                    <TextBlock Text="CPU" Style="{StaticResource Label}" />
+                    <TextBlock
+                      Name="Value0"
+                      FontSize="17"
+                      FontWeight="SemiBold"
+                      TextWrapping="Wrap"
+                    />
+                    <TextBlock Name="Reading0" Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                  </StackPanel><StackPanel Margin="0,0,10,0">
+                    <TextBlock Text="GPU" Style="{StaticResource Label}" />
+                    <TextBlock
+                      Name="Value1"
+                      FontSize="17"
+                      FontWeight="SemiBold"
+                      TextWrapping="Wrap"
+                    />
+                    <TextBlock Name="Reading1" Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                  </StackPanel><StackPanel Margin="0,0,10,0">
+                    <TextBlock Text="RAM" Style="{StaticResource Label}" />
+                    <TextBlock
+                      Name="Value2"
+                      FontSize="17"
+                      FontWeight="SemiBold"
+                      TextWrapping="Wrap"
+                    />
+                    <TextBlock Name="Reading2" Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                  </StackPanel><StackPanel Margin="0,0,10,0">
+                    <TextBlock Text="VRAM" Style="{StaticResource Label}" />
+                    <TextBlock
+                      Name="Value3"
+                      FontSize="17"
+                      FontWeight="SemiBold"
+                      TextWrapping="Wrap"
+                    />
+                    <TextBlock Name="Reading3" Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </UniformGrid>
+                <TextBlock Name="Support" TextWrapping="Wrap" Style="{StaticResource Hint}" />
+              </StackPanel>
+            </Border>
+            <Border
+              Background="{DynamicResource Surface}"
+              CornerRadius="14"
+              BorderBrush="#18ACC9ED"
+              BorderThickness="1"
               Padding="21,15"
               Margin="0,0,0,14"
             >
@@ -815,12 +1077,12 @@
                           Identify one group at a time with the controller’s lighting feature. Check airflow arrows on the frame. Choose its role for advice.
                         </TextBlock>
                         <WrapPanel Margin="0,8">
-                          <Button Name="GpuIntake" Content="GPU intake" Width="110" /><Button
+                          <Button Name="GpuIntake" Content="GPU intake" MinWidth="110" /><Button
                             Name="SharedFans"
                             Content="Shared airflow"
                             Margin="6,0"
-                            Width="130"
-                          /><Button Name="Radiator" Content="CPU cooler" Width="110" />
+                            MinWidth="130"
+                          /><Button Name="Radiator" Content="CPU cooler" MinWidth="110" />
                         </WrapPanel>
                         <TextBlock
                           Name="FanAdvice"
@@ -829,14 +1091,79 @@
                         />
                       </StackPanel>
                     </Expander>
+                    <Button
+                      Name="ExportSensors"
+                      Content="Save sensor readings"
+                      HorizontalAlignment="Left"
+                      Tag="&#xE74E;"
+                      ToolTip="Save a local JSONL file without app names or system identifiers"
+                    />
                     <TextBlock Name="CoolLog" TextWrapping="Wrap" Style="{StaticResource Hint}" />
                   </StackPanel>
                 </Expander>
               </StackPanel>
             </Border>
+
             <Border
               Background="{DynamicResource Surface}"
               CornerRadius="14"
+              BorderBrush="#18ACC9ED"
+              BorderThickness="1"
+              Padding="21,15"
+              Margin="0,0,0,14"
+            >
+              <StackPanel>
+                <DockPanel>
+                  <Button
+                    Name="ExportIncidents"
+                    Content="Save report"
+                    Tag="&#xE74E;"
+                    DockPanel.Dock="Right"
+                    Margin="8,0,0,0"
+                    IsEnabled="False"
+                    ToolTip="Save the displayed timeline locally without app names or paths"
+                  />
+                  <Button
+                    Name="ScanIncidents"
+                    Content="Refresh"
+                    DockPanel.Dock="Right"
+                    Width="100"
+                  />
+                  <TextBlock FontWeight="SemiBold" FontSize="18" VerticalAlignment="Center">
+                    System incidents
+                  </TextBlock>
+                </DockPanel>
+                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,10">
+                  Last 7 days · Up to five Windows events. Restart times mark the next boot. Earlier readings are context only.
+                </TextBlock>
+                <TextBlock Name="IncidentList" TextWrapping="Wrap">
+                  Open Health to check Windows events.
+                </TextBlock>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+          <StackPanel Name="Perf">
+            <DockPanel>
+              <Button
+                Name="PlayProfile"
+                Content="Launch options"
+                DockPanel.Dock="Right"
+                Tag="&#xE768;"
+                Margin="0,0,0,8"
+              /><Button
+                Name="BackGames"
+                Content="All games"
+                Tag="&#xE72B;"
+                Background="Transparent"
+                Margin="0,0,0,8"
+                HorizontalAlignment="Left"
+              />
+            </DockPanel>
+            <Border
+              Background="{DynamicResource Surface}"
+              CornerRadius="14"
+              BorderBrush="#18ACC9ED"
+              BorderThickness="1"
               Padding="21,15"
               Margin="0,0,0,14"
             >
@@ -849,15 +1176,15 @@
                     Foreground="{DynamicResource Accent}"
                   /><TextBlock
                     Name="PerfName"
-                    FontSize="16"
+                    FontSize="20"
                     FontWeight="SemiBold"
                     TextTrimming="CharacterEllipsis"
                   />
                 </DockPanel>
                 <Border
-                  Background="{DynamicResource Surface}"
+                  Background="{DynamicResource Rail}"
                   CornerRadius="10"
-                  Padding="12,9"
+                  Padding="14,12"
                   Margin="0,9,0,9"
                 >
                   <StackPanel>
@@ -875,6 +1202,8 @@
                     />
                     <TextBlock
                       Name="Timing"
+                      FontWeight="SemiBold"
+                      Margin="0,6,0,0"
                       TextWrapping="Wrap"
                       Foreground="{DynamicResource Accent}"
                       FontSize="13"
@@ -889,68 +1218,114 @@
                     />
                   </StackPanel>
                 </Border>
-                <DockPanel>
-                  <TextBlock
-                    Name="CeilingVal"
-                    DockPanel.Dock="Right"
-                    Foreground="{DynamicResource Accent}"
-                  /><TextBlock>Maximum FPS</TextBlock>
-                </DockPanel>
-                <Slider
-                  Name="Ceiling"
-                  Minimum="30"
-                  Maximum="240"
-                  Margin="0,10,0,8"
-                  IsSnapToTickEnabled="True"
-                />
-                <DockPanel>
-                  <TextBlock
-                    Name="FloorVal"
-                    DockPanel.Dock="Right"
-                    Foreground="{DynamicResource Accent}"
-                  /><TextBlock>Preferred minimum</TextBlock>
-                </DockPanel>
-                <Slider
-                  Name="Floor"
-                  Minimum="30"
-                  Maximum="240"
-                  Margin="0,10,0,7"
-                  IsSnapToTickEnabled="True"
-                />
-                <TextBlock Style="{StaticResource Label}" Margin="0,12,0,4">
-                  AUTOMATION
-                </TextBlock><UniformGrid Columns="2">
-                  <CheckBox
-                    Name="Protect"
-                    Content="Reserve capacity for work"
-                    Foreground="#E6E9F3"
-                    Margin="0,4,14,4"
-                  /><CheckBox
-                    Name="Learn"
-                    Content="Use previous samples"
-                    ToolTip="Learning needs frame sampling and consistent results from multiple sessions."
-                    Foreground="#E6E9F3"
-                    Margin="0,4,14,4"
-                  /><CheckBox
-                    Name="Measure"
-                    Content="Sample frame rate"
-                    ToolTip="Allow an external tool (PresentMon or NVIDIA FrameView) to measure this game during Smart Launch."
-                    Foreground="#E6E9F3"
-                    Margin="0,10,0,4"
+                <TextBlock
+                  Text="CHOOSE A GOAL"
+                  Style="{StaticResource Label}"
+                  Margin="0,0,0,7"
+                /><UniformGrid Columns="3" Name="Presets" Margin="0,0,0,12">
+                  <Button Name="AutoPreset" Content="Automatic" Tag="&#xE895;" Margin="0,0,6,6" />
+                  <Button
+                    Name="PicturePreset"
+                    Content="Best picture"
+                    Tag="&#xE7F4;"
+                    Margin="0,0,6,6"
                   />
-                </UniformGrid>
-                <CheckBox
-                  Name="Eco"
-                  Foreground="#E6E9F3"
-                  Content="Energy saver · limit to 90 FPS unless your preferred minimum is higher"
-                  Margin="0,6"
-                /><CheckBox
-                  Name="Dynamic"
-                  Content="PoE 2 dynamic resolution · up to 60 FPS target"
-                  Foreground="#E6E9F3"
-                  Margin="0,10,0,3"
-                />
-                <DockPanel LastChildFill="False" Margin="0,14,0,3">
+                  <Button
+                    Name="BalancedPreset"
+                    Content="Balanced"
+                    Tag="&#xE9D9;"
+                    Margin="0,0,6,6"
+                  />
+                  <Button
+                    Name="FastPreset"
+                    Content="High refresh"
+                    Tag="&#xE9D9;"
+                    ToolTip="Use the display and game ceiling with less reserve for work"
+                  />
+                  <Button
+                    Name="WorkPreset"
+                    Margin="8,0"
+                    Content="Multitask"
+                    Tag="&#xE8A7;"
+                    ToolTip="Keep capacity for work and cap at the shared target"
+                  />
+                  <Button
+                    Name="QuietPreset"
+                    Content="Save energy"
+                    Tag="&#xE945;"
+                    ToolTip="Use up to 90 FPS and reserve capacity for work"
+                  />
+                </UniformGrid><Expander
+                  Name="AdvancedProfile"
+                  Header="FPS limits, automation and frame sampling"
+                  Foreground="{DynamicResource Secondary}"
+                >
+                  <StackPanel Margin="0,14,0,0">
+                    <DockPanel>
+                      <TextBlock
+                        Name="CeilingVal"
+                        DockPanel.Dock="Right"
+                        Foreground="{DynamicResource Accent}"
+                      /><TextBlock>Maximum FPS</TextBlock>
+                    </DockPanel>
+                    <Slider
+                      Name="Ceiling"
+                      AutomationProperties.Name="Maximum FPS"
+                      Minimum="30"
+                      Maximum="240"
+                      Margin="0,10,0,8"
+                      IsSnapToTickEnabled="True"
+                    />
+                    <DockPanel>
+                      <TextBlock
+                        Name="FloorVal"
+                        DockPanel.Dock="Right"
+                        Foreground="{DynamicResource Accent}"
+                      /><TextBlock>Preferred minimum</TextBlock>
+                    </DockPanel>
+                    <Slider
+                      Name="Floor"
+                      AutomationProperties.Name="Preferred minimum FPS"
+                      Minimum="30"
+                      Maximum="240"
+                      Margin="0,10,0,7"
+                      IsSnapToTickEnabled="True"
+                    />
+                    <TextBlock Style="{StaticResource Label}" Margin="0,12,0,4">
+                      AUTOMATION
+                    </TextBlock><UniformGrid Columns="2">
+                      <CheckBox
+                        Name="Protect"
+                        Content="Reserve capacity for work"
+                        Foreground="#E6E9F3"
+                        Margin="0,4,14,4"
+                      /><CheckBox
+                        Name="Learn"
+                        Content="Use previous samples"
+                        ToolTip="Learning needs frame sampling and consistent results from multiple sessions."
+                        Foreground="#E6E9F3"
+                        Margin="0,4,14,4"
+                      /><CheckBox
+                        Name="Measure"
+                        Content="Sample frame rate"
+                        ToolTip="Allow an external tool (PresentMon or NVIDIA FrameView) to measure this game during Smart Launch."
+                        Foreground="#E6E9F3"
+                        Margin="0,10,0,4"
+                      />
+                    </UniformGrid>
+                    <CheckBox
+                      Name="Eco"
+                      Foreground="#E6E9F3"
+                      Content="Energy saver · limit to 90 FPS unless your preferred minimum is higher"
+                      Margin="0,6"
+                    /><CheckBox
+                      Name="Dynamic"
+                      Content="PoE 2 dynamic resolution · up to 60 FPS target"
+                      Foreground="#E6E9F3"
+                      Margin="0,10,0,3"
+                    />
+                  </StackPanel>
+                </Expander><DockPanel LastChildFill="False" Margin="0,14,0,3">
                   <Button
                     Name="Defaults"
                     Background="Transparent"
@@ -985,9 +1360,71 @@
                   />
                 </DockPanel>
               </StackPanel>
+            </Border>
+          </StackPanel><StackPanel Name="Monitor">
+            <Border
+              Background="{DynamicResource Surface}"
+              CornerRadius="14"
+              BorderBrush="#18ACC9ED"
+              BorderThickness="1"
+              Padding="20,16"
+              Margin="0,0,0,14"
+            >
+              <StackPanel>
+                <DockPanel>
+                  <Button
+                    Name="MonitorReview"
+                    Content="Review apps"
+                    Tag="&#xE71D;"
+                    DockPanel.Dock="Right"
+                  /><TextBlock
+                    Text="Last 90 seconds"
+                    FontWeight="SemiBold"
+                    FontSize="18"
+                    VerticalAlignment="Center"
+                  />
+                </DockPanel>
+                <UniformGrid Columns="4" Name="MonitorValues" Margin="0,16,0,6" /><StackPanel
+                  Orientation="Horizontal"
+                  Margin="0,6"
+                >
+                  <TextBlock Text="CPU   ━━━" Foreground="{DynamicResource Secondary}" /><TextBlock
+                    Text="GPU   ━━━"
+                    Foreground="{DynamicResource Accent}"
+                    Margin="20,0"
+                  /><TextBlock Text="0 – 100%" Style="{StaticResource Hint}" /><TextBlock
+                    Text="Hover or use ← → for exact values"
+                    Margin="16,0,0,0"
+                    Style="{StaticResource Hint}"
+                  />
+                </StackPanel><Grid
+                  Name="Plot"
+                  AutomationProperties.Name="CPU and GPU history"
+                  Height="144"
+                  ClipToBounds="True"
+                  Margin="0,8"
+                >
+                  <Border BorderBrush="#343D52" BorderThickness="0,1" /><Border
+                    Height="1"
+                    Background="#343D52"
+                  /><Polyline
+                    Name="TrendC"
+                    Stroke="{DynamicResource Secondary}"
+                    StrokeThickness="2"
+                  /><Polyline Name="TrendG" Stroke="{DynamicResource Accent}" StrokeThickness="2" />
+                </Grid>
+                <TextBlock
+                  Name="MonitorSource"
+                  Style="{StaticResource Hint}"
+                  TextWrapping="Wrap"
+                  Margin="0,6,0,0"
+                />
+              </StackPanel>
             </Border><Border
               Background="{DynamicResource Surface}"
               CornerRadius="14"
+              BorderBrush="#18ACC9ED"
+              BorderThickness="1"
               Padding="21,15"
               Margin="0,0,0,14"
             >
@@ -999,21 +1436,29 @@
                   HorizontalContentAlignment="Stretch"
                   Margin="0,10"
                 /><TextBlock Style="{StaticResource Hint}" Margin="0,6">
-                  Auto checks resource use again when you launch. Changes to the frame cap take effect on the next launch.
+                  Choose a resource to rank apps. View all opens the full process list.
                 </TextBlock>
               </StackPanel>
             </Border>
+            <StackPanel Name="ExtraMonitor" />
           </StackPanel>
           <StackPanel Name="Screens">
             <Border
               Background="{DynamicResource Surface}"
               CornerRadius="14"
+              BorderBrush="#18ACC9ED"
+              BorderThickness="1"
               Padding="21,15"
               Margin="0,0,0,14"
             >
               <StackPanel>
                 <DockPanel>
                   <Button
+                    Name="SaveModes"
+                    Content="Save comparison"
+                    ToolTip="Remember resolution, refresh rate and HDR locally"
+                    DockPanel.Dock="Right"
+                  /><Button
                     Name="ReadDisplays"
                     Tag="&#xE72C;"
                     Content="Refresh"
@@ -1022,11 +1467,14 @@
                   /><TextBlock VerticalAlignment="Center" FontSize="18" FontWeight="SemiBold">
                     Current displays
                   </TextBlock>
-                </DockPanel><UniformGrid
-                  Name="MonitorCards"
-                  Columns="3"
-                  Margin="-4,4,-4,8"
-                /><TextBlock Style="{StaticResource Hint}">
+                </DockPanel><TextBlock
+                  Name="ModeNotice"
+                  Style="{StaticResource Hint}"
+                  TextWrapping="Wrap"
+                  Margin="0,6,0,6"
+                /><UniformGrid Name="MonitorCards" Columns="3" Margin="-4,4,-4,8" /><TextBlock
+                  Style="{StaticResource Hint}"
+                >
                   HDR shows SDR white in nits. SDR uses brightness over DDC/CI.
                 </TextBlock>
                 <Border
@@ -1052,6 +1500,8 @@
             <Border
               Background="{DynamicResource Surface}"
               CornerRadius="14"
+              BorderBrush="#18ACC9ED"
+              BorderThickness="1"
               Padding="21,15"
               Margin="0,0,0,14"
             >
@@ -1078,6 +1528,7 @@
                 </Border><DockPanel Margin="0,6,0,12">
                   <TextBox
                     Name="StartTime"
+                    AutomationProperties.Name="Period start time"
                     ToolTip="Enter a 24-hour time, such as 23:30"
                     Width="78"
                     DockPanel.Dock="Right"
@@ -1115,50 +1566,64 @@
             <Border
               Background="{DynamicResource Surface}"
               CornerRadius="14"
-              Padding="21,15"
+              BorderBrush="#18ACC9ED"
+              BorderThickness="1"
+              Padding="20,16"
               Margin="0,0,0,14"
             >
               <StackPanel>
                 <DockPanel>
                   <Button
-                    Name="ScanIncidents"
-                    Content="Refresh"
+                    Name="ExportHistory"
+                    ToolTip="Export records (Ctrl+E)"
+                    Content="Export…"
+                    Tag="&#xE74E;"
                     DockPanel.Dock="Right"
-                    Width="100"
+                    Margin="8,0,0,0"
                   />
-                  <TextBlock FontWeight="SemiBold" FontSize="18" VerticalAlignment="Center">
-                    System incidents
+                  <Button
+                    Name="ShowEvents"
+                    Content="System events"
+                    Tag="&#xE95E;"
+                    DockPanel.Dock="Right"
+                  /><TextBlock FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center">
+                    Session comparison
                   </TextBlock>
-                </DockPanel>
-                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,10">
-                  Last 7 days · Up to five Windows events. Restart times mark the next boot. Earlier readings are context only.
-                </TextBlock>
-                <TextBlock Name="IncidentList" TextWrapping="Wrap">
-                  Open Activity to check Windows events.
-                </TextBlock>
+                </DockPanel><TextBlock Name="Comparison" Margin="0,8,0,0" TextWrapping="Wrap" />
               </StackPanel>
             </Border>
             <Border
               Background="{DynamicResource Surface}"
               CornerRadius="14"
+              BorderBrush="#18ACC9ED"
+              BorderThickness="1"
               Padding="21,15"
               Margin="0,0,0,14"
             >
               <StackPanel>
                 <TextBlock Name="Details" Style="{StaticResource Hint}" Margin="0,0,0,10" />
-                <TextBlock Style="{StaticResource Label}">RECENT SESSIONS</TextBlock>
+                <TextBlock Name="RecentTitle" Style="{StaticResource Label}">
+                  RECENT SESSIONS
+                </TextBlock>
                 <TextBlock
                   Name="Summary"
                   TextWrapping="Wrap"
                   Foreground="{DynamicResource Accent}"
                   Margin="0,8"
-                /><TextBox
+                /><UniformGrid Rows="1" Margin="0,10,0,4">
+                  <Button Name="SessionLog" Content="Activity log" /><Button
+                    Name="IssueLog"
+                    Content="Issue history"
+                  />
+                </UniformGrid><TextBox
                   Name="History"
+                  TextBlock.LineHeight="23"
+                  AutomationProperties.Name="History entries"
                   Margin="0,7,0,10"
-                  Height="370"
+                  Height="220"
                   Background="{DynamicResource CanvasBrush}"
                   Foreground="#DFE6F3"
-                  Padding="8"
+                  Padding="14,10"
                   IsReadOnly="True"
                   TextWrapping="Wrap"
                   BorderThickness="0"
@@ -1175,6 +1640,44 @@
             </Border>
           </StackPanel>
           <StackPanel Name="Settings">
+            <Border
+              Background="{DynamicResource Surface}"
+              CornerRadius="14"
+              BorderBrush="#18ACC9ED"
+              BorderThickness="1"
+              Padding="20,16"
+              Margin="0,0,0,14"
+            >
+              <StackPanel>
+                <DockPanel>
+                  <Button
+                    Name="Setup"
+                    Content="Guided setup"
+                    DockPanel.Dock="Right"
+                    Tag="&#xE713;"
+                  /><Button
+                    Name="Language"
+                    Content="English"
+                    DockPanel.Dock="Right"
+                    Margin="0,0,10,0"
+                    Tag="&#xE774;"
+                  /><TextBlock
+                    Text="Getting started"
+                    FontSize="18"
+                    FontWeight="SemiBold"
+                    VerticalAlignment="Center"
+                  />
+                </DockPanel><WrapPanel Margin="0,10,0,0">
+                  <Button Name="Updates" Content="Check for updates" Tag="&#xE895;" /><Button
+                    Name="Releases"
+                    Content="View releases"
+                    Background="Transparent"
+                    Margin="8,0,0,0"
+                  />
+                </WrapPanel>
+                <TextBlock Name="UpdateStatus" TextWrapping="Wrap" Style="{StaticResource Hint}" />
+              </StackPanel>
+            </Border>
             <TextBlock FontSize="18" FontWeight="SemiBold">Mascot</TextBlock><TextBlock
               Style="{StaticResource Hint}"
               Margin="0,3,0,9"
@@ -1187,9 +1690,16 @@
               Margin="0,0,0,12"
             >
               <StackPanel>
-                <TextBlock FontWeight="SemiBold" FontSize="17" Margin="0,0,0,7">
-                  Desktop widget
-                </TextBlock><TextBlock
+                <DockPanel>
+                  <Button
+                    DockPanel.Dock="Right"
+                    Name="Modules"
+                    Content="Customize content"
+                    Tag="&#xE713;"
+                  /><TextBlock FontWeight="SemiBold" FontSize="18" VerticalAlignment="Center">
+                    Desktop widget
+                  </TextBlock>
+                </DockPanel><TextBlock
                   Name="WidgetState"
                   Foreground="{DynamicResource Accent}"
                   Margin="0,0,0,7"
@@ -1231,10 +1741,10 @@
                   </Border><Border Margin="0,0,24,0">
                     <DockPanel Margin="0,4">
                       <Button
-                        Name="FoldWidget"
+                        Name="SizeChoice"
                         DockPanel.Dock="Right"
-                        AutomationProperties.Name="Compact view"
-                        Style="{StaticResource Switch}"
+                        AutomationProperties.Name="Widget size"
+                        Height="30"
                       /><TextBlock
                         FontFamily="Segoe MDL2 Assets"
                         Foreground="{DynamicResource Accent}"
@@ -1243,7 +1753,7 @@
                         VerticalAlignment="Center"
                       >
                         &#xE73F;
-                      </TextBlock><TextBlock VerticalAlignment="Center">Compact view</TextBlock>
+                      </TextBlock><TextBlock VerticalAlignment="Center">Widget size</TextBlock>
                     </DockPanel>
                   </Border><Border Margin="0,0,24,0">
                     <DockPanel Margin="0,4">
@@ -1304,7 +1814,7 @@
                 </UniformGrid><TextBlock Style="{StaticResource Hint}" Margin="0,5,0,12">
                   Right-click the tray icon to unlock click-through.
                 </TextBlock><DockPanel>
-                  <TextBlock VerticalAlignment="Center" Width="115">Layout</TextBlock><Border
+                  <TextBlock VerticalAlignment="Center" Width="115">Content</TextBlock><Border
                     Background="{DynamicResource CanvasBrush}"
                     CornerRadius="9"
                     Padding="3"
@@ -1327,7 +1837,7 @@
             >
               <StackPanel>
                 <TextBlock FontWeight="SemiBold" FontSize="17" Margin="0,0,0,7">
-                  App preferences
+                  App behavior
                 </TextBlock><DockPanel Margin="0,4">
                   <Button
                     Name="Motion"
@@ -1359,6 +1869,54 @@
                     &#xEA8F;
                   </TextBlock><TextBlock VerticalAlignment="Center">Notifications</TextBlock>
                 </DockPanel><DockPanel Margin="0,4">
+                  <Button
+                    Name="CriticalSound"
+                    DockPanel.Dock="Right"
+                    AutomationProperties.Name="Critical warning sound"
+                    Style="{StaticResource Switch}"
+                  />
+                  <TextBlock
+                    Text="Sound for critical warnings"
+                    Margin="29,0,0,0"
+                    VerticalAlignment="Center"
+                  />
+                </DockPanel><DockPanel Margin="0,4">
+                  <Button
+                    Name="Logging"
+                    DockPanel.Dock="Right"
+                    AutomationProperties.Name="Sensor history"
+                    Style="{StaticResource Switch}"
+                  />
+                  <TextBlock
+                    Text="Local sensor history"
+                    Margin="29,0,0,0"
+                    VerticalAlignment="Center"
+                  />
+                </DockPanel><DockPanel Margin="0,4">
+                  <Button
+                    Name="MemoryBudget"
+                    DockPanel.Dock="Right"
+                    AutomationProperties.Name="Reduce memory use"
+                    Style="{StaticResource Switch}"
+                  />
+                  <TextBlock
+                    FontFamily="Segoe MDL2 Assets"
+                    Foreground="{DynamicResource Accent}"
+                    FontSize="16"
+                    Width="29"
+                    VerticalAlignment="Center"
+                  >
+                    &#xE9D9;
+                  </TextBlock>
+                  <TextBlock Text="Reduce memory use" VerticalAlignment="Center" />
+                </DockPanel>
+                <TextBlock
+                  Name="MemoryHint"
+                  Margin="29,0,8,6"
+                  TextWrapping="Wrap"
+                  Style="{StaticResource Hint}"
+                />
+                <DockPanel Margin="0,4">
                   <Button
                     Name="Startup"
                     ToolTip="Launch automatically at Windows sign-in"
@@ -1411,13 +1969,26 @@
             </DockPanel>
           </StackPanel>
         </Grid>
-      </ScrollViewer><TextBlock
-        Grid.Row="2"
-        Name="Note"
-        Style="{StaticResource Hint}"
-        VerticalAlignment="Center"
-        Foreground="#C7D1E6"
-      />
+      </ScrollViewer>
+      <DockPanel Grid.Row="2" Margin="0,0,9,0">
+        <TextBlock
+          Name="Shortcut"
+          DockPanel.Dock="Right"
+          FontWeight="SemiBold"
+          Margin="10,0,0,0"
+          Foreground="{DynamicResource Secondary}"
+          FontSize="12"
+          VerticalAlignment="Center"
+        />
+        <TextBlock
+          Name="Note"
+          TextTrimming="CharacterEllipsis"
+          ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
+          Style="{StaticResource Hint}"
+          VerticalAlignment="Center"
+          Foreground="#C7D1E6"
+        />
+      </DockPanel>
     </Grid>
   </Grid>
 </Window>

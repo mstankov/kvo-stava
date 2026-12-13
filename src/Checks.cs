@@ -77,7 +77,7 @@ internal static partial class Desktop
                 )
             );
         }
-        Tab(3);
+        Tab(6);
         Control<Expander>("CoolDetails").IsExpanded = true;
         dashboard.UpdateLayout();
         PaintCooling();
@@ -168,6 +168,7 @@ internal static partial class Desktop
                 && BoardSensors.SingleGpuTemperature(wmi, time.AddSeconds(31)) == null,
             "skip stale or snapshot GPU"
         );
+        Tab(6);
         var unavailable = new CoolingHistory().Add(new(time, null, null, [], null, null));
         DiagnosticsLog.Latest = unavailable;
         Control<Expander>("CoolDetails").IsExpanded = true;
@@ -197,6 +198,7 @@ internal static partial class Desktop
             {
                 CPU = 76,
                 Valid = true,
+                Capacity = 16,
                 Free = 3,
                 Temp = 67,
             }
@@ -207,8 +209,11 @@ internal static partial class Desktop
             reportFixture.Latest().Contains("67 °C") && reportFixture.Latest().Contains("p99"),
             "session report"
         );
-        Tab(2);
+        Tab(6);
         Text("IncidentList", IncidentHistory.Describe(item, [Prior(30)]));
+        Control<Expander>("CoolDetails").IsExpanded = false;
+        dashboard.UpdateLayout();
+        Control<TextBlock>("IncidentList").BringIntoView();
         Capture("Incidents");
     }
 
@@ -224,14 +229,24 @@ internal static partial class Desktop
             count++;
         };
         Action<Button> click = b => b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        check(
+            RunningTitles.Read().Contains("KvoStava"),
+            "fresh launch snapshot includes current process"
+        );
         dashboard.Width = 910;
         dashboard.Height = 620;
         dashboard.Show();
-        foreach (int p in new[] { 0, 1, 2, 3, 4, 5 })
+        foreach (int p in new[] { 0, 1, 2, 3, 4, 5, 6, 7 })
         {
             click(ButtonNamed(tabs[p]));
             dashboard.UpdateLayout();
             check(page == p, "navigation");
+            if (p == 2)
+                check(
+                    Control<TextBlock>("RecentTitle").Visibility == Visibility.Collapsed
+                        && !string.IsNullOrEmpty(Control<TextBox>("History").Text),
+                    "one empty history message"
+                );
             check(Control<ScrollViewer>("Scroll").ScrollableWidth == 0, "width");
         }
         click(ButtonNamed("LibraryTab"));
@@ -243,7 +258,56 @@ internal static partial class Desktop
         click(ButtonNamed("Stars"));
         check(tiles.Children.Count == 1, "star");
         click((Button)((Grid)tiles.Children[0]).Children[0]);
-        check(page == 0 && selected.ID == "2694490", "selection");
+        check(page == 3 && selected.ID == "2694490", "selection opens game profile");
+        click(ButtonNamed("PlayProfile"));
+        check(page == 0 && selected.ID == "2694490", "selection retained at launch");
+        dashboard.UpdateLayout();
+        var scroller = Control<ScrollViewer>("Scroll");
+        var primary = ButtonNamed("Launch");
+        check(
+            primary.IsVisible
+                && primary.TranslatePoint(new Point(0, primary.ActualHeight), scroller).Y
+                    <= scroller.ActualHeight + 1,
+            "launch visible at minimum height"
+        );
+        foreach (int dpi in new[] { 96, 120, 144, 192 })
+        {
+            var frame = new System.Windows.Media.Imaging.RenderTargetBitmap(
+                (int)Math.Ceiling(scroller.ActualWidth * dpi / 96),
+                (int)Math.Ceiling(scroller.ActualHeight * dpi / 96),
+                dpi,
+                dpi,
+                System.Windows.Media.PixelFormats.Pbgra32
+            );
+            frame.Render(scroller);
+            check(
+                frame.PixelHeight >= scroller.ActualHeight
+                    && primary.Focusable
+                    && primary.IsTabStop,
+                "render and keyboard access at " + dpi
+            );
+        }
+        Tab(3);
+        var original = settings[selected.ID];
+        click(ButtonNamed("QuietPreset"));
+        check(
+            Check("Eco")
+                && Draft().Top <= 90
+                && Check("Dynamic") == original.Dynamic
+                && Check("Measure") == original.Measure,
+            "preset leaves sampling and graphics untouched"
+        );
+        check(
+            Control<TextBlock>("Timing").Text.Contains("Unsaved")
+                && settings[selected.ID] == original,
+            "preview before save"
+        );
+        click(ButtonNamed("FastPreset"));
+        check(!Check("Eco") && !Check("Protect"), "high refresh draft");
+        click(ButtonNamed("WorkPreset"));
+        check(Check("Protect") && Draft().Top <= selected.Caps[1], "shared draft");
+        FillPerformance();
+        Tab(0);
         click(ButtonNamed("Shared"));
         check(overrideMode == 1, "manual");
         click(ButtonNamed("Auto"));
@@ -263,7 +327,7 @@ internal static partial class Desktop
             rejected = true;
         }
         check(rejected && File.ReadAllText(schedule) == originalText, "invalid duplicate");
-        click(ButtonNamed("PerfTab"));
+        click(ButtonNamed("Configure"));
         Control<Slider>("Ceiling").Value = 45;
         check(Control<Slider>("Floor").Value <= 45, "floor");
         tracked = selected;
@@ -292,7 +356,11 @@ internal static partial class Desktop
         click(ButtonNamed("WorkMode"));
         check(WidgetControl<TextBlock>("Predict").Text.StartsWith("Work"), "work mode");
         click(ButtonNamed("Gaming"));
-        check(WidgetControl<TextBlock>("Work").Text == "Ready to play", "game mode");
+        check(
+            WidgetControl<TextBlock>("Work").Text.Contains(selected.Name)
+                || WidgetControl<TextBlock>("Work").Text == "No game selected",
+            "game mode"
+        );
         widget.Height = 201;
         LayoutHud();
         check(WidgetControl<StackPanel>("Controls").Visibility == Visibility.Collapsed, "compact");
@@ -305,6 +373,33 @@ internal static partial class Desktop
         dashboard.Close();
         check(!dashboard.IsVisible, "hide");
         StateChecks(check);
+        CheckHardwareV1(check);
+        CheckWidgetV1(check);
+        CheckHome(check);
+        CheckGameIntelligence(check);
+        CheckRoadmap(check);
+        CheckExtraMonitor(check);
+        check(
+            ResidentBudget.Eligible(204800, 0)
+                && !ResidentBudget.Eligible(204800, 4)
+                && !ResidentBudget.Eligible(ResidentBudget.TargetBytes, 0),
+            "resident budget respects existing limits"
+        );
+        var memorySwitch = ButtonNamed("MemoryBudget");
+        memorySwitch.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+        check(
+            !preferBudget
+                && File.Exists(PrefFlag("windows-memory"))
+                && MemoryHint().Contains("Restart"),
+            "Windows memory policy preference saved for restart"
+        );
+        memorySwitch.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+        check(
+            preferBudget && !File.Exists(PrefFlag("windows-memory")),
+            "memory budget preference restored"
+        );
+        CheckLanguage(check);
+        CheckExports(check);
         check(
             DisplayInventory.SuggestedLimit(240) == 237
                 && DisplayInventory.SuggestedLimit(60) == 60,
@@ -324,6 +419,7 @@ internal static partial class Desktop
                 {
                     Ram = 16,
                     Valid = true,
+                    Capacity = 16,
                     Free = .3,
                 }
             ) == 3,

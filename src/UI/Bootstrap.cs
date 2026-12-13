@@ -72,7 +72,7 @@ internal static partial class Desktop
         if (!dashboard.IsVisible)
         {
             Sample();
-            if (page == 2 || page == 4 || page == 5)
+            if (page == 2 || page == 4 || page == 5 || page == 6)
                 Tab(page);
             else
                 Refresh();
@@ -125,7 +125,11 @@ internal static partial class Desktop
         }
         bool created;
         testing = args.Contains("/test");
-        string suffix = testing ? "Test" : "";
+        bool benchmark = testing && args.Contains("/benchmark");
+        string suffix =
+            benchmark ? "Benchmark"
+            : testing ? "Test"
+            : "";
         using (var mutex = new Mutex(true, @"Local\KvoStavaDisplay1" + suffix, out created))
         {
             show = new EventWaitHandle(
@@ -149,8 +153,17 @@ internal static partial class Desktop
                 }
                 return;
             }
+            initialBudget = preferBudget = !File.Exists(PrefFlag("windows-memory"));
+            if (preferBudget)
+                ResidentBudget.Apply();
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            BindMotion();
             Theme.Apply(0, false);
+            SystemParameters.StaticPropertyChanged += (_, change) =>
+            {
+                if (change.PropertyName == nameof(SystemParameters.HighContrast))
+                    Theme.Apply(Mascot.Selected, false);
+            };
             using (
                 var stream = typeof(Desktop).Assembly.GetManifestResourceStream("Dashboard.xaml")
             )
@@ -172,6 +185,12 @@ internal static partial class Desktop
             Sample();
             Tab(0);
             timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+            if (benchmark)
+            {
+                RunBenchmark();
+                tray.Dispose();
+                return;
+            }
             if (testing)
             {
                 dashboard.ShowActivated = false;
@@ -191,10 +210,16 @@ internal static partial class Desktop
                 Sample();
                 Refresh();
                 Capture("Play");
+                StartSetup();
+                Capture("Setup");
+                Tab(0);
                 OpenProcesses(dashboard, 0);
                 processWindow?.Preview();
                 dashboard.Width = 910;
                 Capture("SmallPlay");
+                dashboard.Height = 620;
+                Capture("HomeMinimum");
+                dashboard.Height = 800;
                 dashboard.Width = 1120;
                 Tab(4);
                 Capture("Games");
@@ -222,6 +247,10 @@ internal static partial class Desktop
                 selected = Title.All[1];
                 Tab(3);
                 Capture("Performance");
+                Tab(7);
+                Capture("Monitor");
+                Tab(6);
+                Capture("Health");
                 dashboard.Hide();
                 WidgetPreview();
                 RunChecks();
@@ -265,6 +294,8 @@ internal static partial class Desktop
                     {
                         Sample();
                         Safe(Detect);
+                        Safe(CheckModes);
+                        Safe(TrackIssues);
                         Safe(CoolingAlert);
                         Safe(PerformanceTick);
                         Safe(RefreshProcesses);
@@ -285,7 +316,15 @@ internal static partial class Desktop
                 return;
             }
             if (!args.Contains("/quiet") && !args.Contains("/startup"))
+            {
                 Safe(Show);
+                if (
+                    !File.Exists(WelcomeFlag)
+                    && CurrentState is PlayState.Empty or PlayState.Ready
+                    && ActiveIssue().Severity < 3
+                )
+                    Safe(StartSetup);
+            }
             app.Run();
         }
     }

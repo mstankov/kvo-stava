@@ -1,0 +1,77 @@
+<Window
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  Title="KVO STAVA · App protection"
+  Width="470"
+  Height="475"
+  MinWidth="400"
+  MinHeight="330"
+  ShowInTaskbar="False"
+  WindowStartupLocation="CenterOwner"
+  Background="{DynamicResource CanvasBrush}"
+  Foreground="#F1F4FC"
+  FontFamily="Segoe UI"
+  FontSize="13"
+>
+  <Border Background="{DynamicResource CanvasBrush}" Padding="20">
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+      <TextBlock FontWeight="SemiBold" FontSize="22" Text="App protection" />
+      <TextBlock Grid.Row="1" Margin="0,6,0,10" Foreground="#DDE5F3" TextWrapping="Wrap">
+        Review can show protected apps' resource use. It skips close requests for them.
+      </TextBlock>
+      <Label
+        Grid.Row="2"
+        Content="One executable name per line"
+        Target="{Binding ElementName=ProtectedNames}"
+        Foreground="#F1F4FC"
+        Padding="0,0,0,5"
+      />
+      <TextBox
+        Grid.Row="3"
+        Name="ProtectedNames"
+        AutomationProperties.Name="Protected executable names"
+        Background="{DynamicResource Surface}"
+        Foreground="#F1F4FC"
+        BorderBrush="{DynamicResource ControlFill}"
+        CaretBrush="#F1F4FC"
+        Padding="8,6"
+        AcceptsReturn="True"
+        TextWrapping="NoWrap"
+        HorizontalScrollBarVisibility="Auto"
+        VerticalScrollBarVisibility="Auto"
+      />
+      <TextBlock
+        Grid.Row="4"
+        Name="StorageNotice"
+        Foreground="{DynamicResource Accent}"
+        Margin="0,8,0,0"
+        TextWrapping="Wrap"
+        AutomationProperties.LiveSetting="Polite"
+      />
+      <DockPanel Grid.Row="5" Margin="0,10,0,0">
+        <Button Name="Save" Content="Save" DockPanel.Dock="Right" MinWidth="74" />
+        <Button
+          Name="Cancel"
+          Content="Cancel"
+          DockPanel.Dock="Right"
+          MinWidth="74"
+          Margin="0,0,8,0"
+          IsCancel="True"
+        />
+        <Button
+          Name="Defaults"
+          Content="Restore defaults"
+          DockPanel.Dock="Left"
+          HorizontalAlignment="Left"
+        />
+      </DockPanel>
+    </Grid>
+  </Border>
+</Window>

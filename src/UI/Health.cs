@@ -47,13 +47,20 @@ internal static partial class Desktop
         reading.Foreground = label == "" ? Brushes.LightSteelBlue : Brushes.White;
         button.CommandParameter = metric;
         var action = compact ? WidgetButton("WidgetReview") : ButtonNamed("ReviewLoad");
+        var current = ActiveIssue();
         action.Content =
-            (compact ? "Review" : "Review load") + (review.Count > 0 ? " · " + review.Count : "");
-        action.Background = review.Count > 0 ? cautionFill : Theme.Brush("ControlFill");
+            (compact ? L("Review", "Преглед") : L("Review load", "Преглед"))
+            + (current.Count > 0 ? " · " + current.Count : "");
+        bool normalGaming =
+            CurrentState is PlayState.Playing or PlayState.External
+            && review.Count == 1
+            && review.Resources[1].Active;
+        action.Background =
+            current.Severity >= 2 && !normalGaming ? cautionFill : Theme.Brush("ControlFill");
         action.ToolTip =
             review.Count > 0
                 ? "Sustained pressure · " + review.Summary
-                : "Check CPU, GPU and memory pressure";
+                : "Check CPU, GPU and memory pressure · Ctrl+R in the dashboard";
         button.Background =
             fan ? Brushes.Maroon
             : label != "" ? cautionFill
@@ -79,8 +86,8 @@ internal static partial class Desktop
             return;
         }
         Show();
-        Tab(3);
-        if (page != 3)
+        Tab(6);
+        if (page != 6)
             return;
         Control<Expander>("CoolDetails").IsExpanded = true;
         PaintCooling();

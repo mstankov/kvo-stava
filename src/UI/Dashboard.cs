@@ -26,25 +26,32 @@ internal static partial class Desktop
         testing,
         busy;
     static int countSamples,
+        powerSamples,
         sumPower,
         sumGpu;
-    static double lowestFree;
+    static double lowestFree = double.PositiveInfinity;
 
     static void Track()
     {
         report.Add(data, FreshCooling());
-        if (!data.Valid)
-            return;
-        countSamples++;
-        sumPower += data.Watts;
-        sumGpu += data.GPU;
-        lowestFree = Math.Min(lowestFree, data.Free);
+        if (data.GpuPower is int watts)
+        {
+            powerSamples++;
+            sumPower += watts;
+        }
+        if (data.Valid)
+        {
+            countSamples++;
+            sumGpu += data.GPU;
+        }
+        if (data.VramAvailable)
+            lowestFree = Math.Min(lowestFree, data.Free);
     }
 
     static void ResetTrack()
     {
-        countSamples = sumPower = sumGpu = 0;
-        lowestFree = 100;
+        powerSamples = countSamples = sumPower = sumGpu = 0;
+        lowestFree = double.PositiveInfinity;
     }
 
     static string history = Path.Combine(LocalData.Root, "Activity.txt");
@@ -63,9 +70,11 @@ internal static partial class Desktop
             "PlayTab",
             "ScreenTab",
             "MoreTab",
-            "PerfTab",
+            "Configure",
             "LibraryTab",
             "SettingsTab",
+            "HealthTab",
+            "MonitorTab",
         },
         modes =  { "Auto", "Max", "Shared", "Heavy" };
 
@@ -77,7 +86,7 @@ internal static partial class Desktop
 
     static void Text(string id, string v)
     {
-        Control<TextBlock>(id).Text = v;
+        Control<TextBlock>(id).Text = id == "GameName" ? v : Translate(v);
     }
 
     static Button ButtonNamed(string id)
@@ -98,10 +107,17 @@ internal static partial class Desktop
         }
         catch (Exception e)
         {
-            Notify(e.Message);
+            var message =
+                e is UnauthorizedAccessException
+                    ? L(
+                        "Windows denied access. Check permissions and try again.",
+                        "Windows отказа достъп. Проверете разрешенията и опитайте отново."
+                    )
+                    : e.Message;
+            Notify(message);
             Log(e.Message);
             if (widget != null && widget.IsVisible)
-                Write("WNote", e.Message);
+                Write("WNote", message);
         }
     }
 
@@ -117,12 +133,15 @@ internal static partial class Desktop
         try
         {
             var rows = File.Exists(history) ? File.ReadAllLines(history) : new string[0];
-            File.WriteAllLines(
+            SafeSave.Lines(
                 history,
                 new[] { DateTime.Now.ToString("MM/dd  HH:mm") + "   " + msg }.Concat(rows.Take(99))
             );
-            if (dashboard != null && dashboard.IsVisible && page == 2)
+            if (dashboard != null && dashboard.IsVisible && page == 2 && !showIssues)
+            {
+                Control<TextBox>("History").Height = 220;
                 Control<TextBox>("History").Text = File.ReadAllText(history);
+            }
         }
         catch (Exception error)
         {
@@ -139,50 +158,103 @@ internal static partial class Desktop
     {
         if (page != p && !ResolveEdits())
             return;
+        Control<StackPanel>("SetupPage").Visibility = Visibility.Collapsed;
         bool changed = page != p;
+        if (changed && page == 4)
+        {
+            tiles.Clear();
+            Control<System.Windows.Controls.Primitives.UniformGrid>("Tiles").Children.Clear();
+        }
         page = p;
-        var names = new[] { "Play", "Screens", "More", "Perf", "Library", "Settings" };
+        var names = new[]
+        {
+            "Play",
+            "Screens",
+            "More",
+            "Perf",
+            "Library",
+            "Settings",
+            "Health",
+            "Monitor",
+        };
         for (int i = 0; i < tabs.Length; i++)
         {
             Control<FrameworkElement>(names[i]).Visibility =
                 p == i ? Visibility.Visible : Visibility.Collapsed;
-            Highlight(tabs[i], p == i);
-            if (p != i)
-                ButtonNamed(tabs[i]).Background = Brushes.Transparent;
+            if (i != 3)
+            {
+                bool active = (p == 3 ? 4 : p) == i;
+                Highlight(tabs[i], active);
+                var nav = ButtonNamed(tabs[i]);
+                nav.Foreground = active ? System.Windows.Media.Brushes.White : Theme.Brush("Muted");
+                System.Windows.Automation.AutomationProperties.SetItemStatus(
+                    nav,
+                    active ? L("Current page", "Текуща страница") : ""
+                );
+            }
         }
+        SetPageContext(p);
         Text(
             "Heading",
-            new[] { "Overview", "Displays", "Activity", "Performance", "Games", "Widget & app" }[p]
+            new[]
+            {
+                L("Home", "Начало"),
+                L("Displays", "Екрани"),
+                L("History", "История"),
+                L("Game profile", "Профил за игра"),
+                L("Games", "Игри"),
+                L("Settings", "Настройки"),
+                L("Health", "Диагностика"),
+                L("Monitor", "Натоварване"),
+            }[p]
         );
         if (changed)
         {
             Control<ScrollViewer>("Scroll").ScrollToTop();
-            Fade(Control<FrameworkElement>(names[p]));
+            EnterPage(Control<FrameworkElement>(names[p]));
         }
         if (p == 4)
+        {
             Library();
+            Text("LibrarySelection", selected.Installed ? selected.Name : "Choose a game");
+            ButtonNamed("OpenProfile").IsEnabled = selected.Installed;
+        }
         if (p == 1 && changed)
+        {
+            nextModeCheck = DateTime.MinValue;
+            Text(
+                "ModeNotice",
+                File.Exists(DisplayFile)
+                    ? "Comparing resolution, refresh rate and HDR with your saved modes."
+                    : "Save a reference to spot unexpected changes in refresh rate, resolution or HDR."
+            );
+            CheckModes();
+            if (displayNotice != null)
+                Text("ModeNotice", displayNotice);
             Fill();
+        }
         if (p == 3)
         {
             FillPerformance();
             ShowPrimary();
         }
+        if (p == 6)
+            ScanIncidents();
         if (p == 2)
         {
-            ScanIncidents();
             Text("Summary", "Session summary unavailable.");
             Safe(() => Text("Summary", report.Latest()));
-            var box = Control<TextBox>("History");
-            box.Text = "Activity unavailable.";
-            Safe(() =>
-                box.Text = File.Exists(history)
-                    ? File.ReadAllText(history)
-                    : "Smart Launch sessions will appear here."
-            );
+            var summary = Control<TextBlock>("Summary");
+            Control<TextBlock>("RecentTitle").Visibility = summary.Visibility =
+                string.IsNullOrWhiteSpace(summary.Text) ? Visibility.Collapsed : Visibility.Visible;
+            Safe(() => Text("Comparison", SessionComparison()));
+            ShowLog(showIssues);
         }
         if (p == 5)
+        {
+            EnsureAvatars();
             RefreshStartup(Startup);
+        }
         Refresh();
     }
 
@@ -225,23 +297,33 @@ internal static partial class Desktop
 
     static void Refresh()
     {
+        PaintAdvisor();
+        PaintSignal();
         PaintCooling();
         RefreshPerformance();
-        mainRanks.Paint(data.Detail);
-        PaintDials(overviewDials);
+        if (page == 0)
+        {
+            mainRanks.Paint(data.Detail);
+            PaintDials(overviewDials);
+        }
         if (page == 1 && DateTime.UtcNow >= nextMonitorRead)
             ReadDisplays();
         bool playing = CurrentState is PlayState.Playing or PlayState.External;
-        foreach (string row in new[] { "AutoRow", "LaunchRow", "Method" })
+        foreach (string row in new[] { "Overrides", "LaunchRow", "Method" })
             Control<FrameworkElement>(row).Visibility = playing
                 ? Visibility.Collapsed
                 : Visibility.Visible;
-        Control<Border>("Poster").Height = playing ? 155 : 262;
+        Control<Border>("Poster").Height = playing ? 140 : 212;
         var m = data;
         int tier = overrideMode < 0 ? settings[selected.ID].Tier(m, selected) : overrideMode;
-        Text("VRAM", m.Valid ? m.Free.ToString("0.0") + " GiB" : "—");
+        Text("VRAM", m.VramAvailable ? m.Free.ToString("0.0") + " GiB" : "—");
         Text("GPU", m.Valid ? m.GPU + "%" : "—");
-        Text("CPU", samples.Count < 2 ? "…" : m.CPU + "%");
+        Text(
+            "CPU",
+            samples.Count < 2 ? "…"
+                : m.CpuAvailable ? m.CPU + "%"
+                : "—"
+        );
         Text("Editors", m.Detail.Processes.Summary(3));
         var state = CurrentState;
         Text(
@@ -250,10 +332,10 @@ internal static partial class Desktop
                 + (
                     state switch
                     {
-                        PlayState.Empty or PlayState.Ready => "Monitoring",
-                        PlayState.External => "External game",
-                        PlayState.Closing => "Game closed",
-                        _ => state.ToString(),
+                        PlayState.Empty or PlayState.Ready => L("Monitoring", "Наблюдение"),
+                        PlayState.External => L("External game", "Външна игра"),
+                        PlayState.Closing => L("Game closed", "Играта е затворена"),
+                        _ => L(state.ToString(), WidgetStateAction(state, selected)),
                     }
                 )
         );
@@ -264,7 +346,7 @@ internal static partial class Desktop
         for (int i = 0; i < 4; i++)
             Highlight(modes[i], overrideMode == i - 1);
         ButtonNamed("Normal").Visibility =
-            state == PlayState.Ready && !selected.Preview
+            state == PlayState.Ready && !LauncherOnly(selected)
                 ? Visibility.Visible
                 : Visibility.Collapsed;
         bool locked = tracked == selected && Session.Active;
@@ -275,18 +357,25 @@ internal static partial class Desktop
         Text("Why", ExplainCap(locked, tier));
         Text(
             "Method",
-            selected.Preview ? "Suggested cap only. This launcher opens without changing settings."
+            LauncherOnly(selected) && !selected.Preview
+                    ? "NVIDIA profile unavailable. Opens without changing settings."
+                : LauncherOnly(selected)
+                    ? "Suggested cap only. This launcher opens without changing settings."
                 : selected.FileMode
                     ? "Temporary game settings. Your graphics preset and HDR preferences stay in place."
                 : "Temporary NVIDIA limit · 30 FPS in background. Your graphics preset stays in place."
         );
         for (int j = 0; j < 4; j++)
             ButtonNamed(modes[j]).IsEnabled = state == PlayState.Ready;
-        ButtonNamed("Launch").Content = StateAction(state, selected);
+        Control<Expander>("Overrides").Visibility =
+            state == PlayState.Ready && !LauncherOnly(selected)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        ButtonNamed("Launch").Content = WidgetStateAction(state, selected);
         ButtonNamed("Launch").IsEnabled =
             state is PlayState.Ready or PlayState.Empty or PlayState.Recovery;
         if (state is PlayState.Closing or PlayState.Waiting or PlayState.Recovery)
-            Text("Why", SessionMessage(state));
+            Text("Why", WidgetSessionDetails(state));
         if (state == PlayState.External)
         {
             Text("GameName", running.Name);
@@ -300,7 +389,7 @@ internal static partial class Desktop
         {
             Text("Cap", "—");
             Text("CapLabel", "RESTORE PENDING");
-            Text("Mode", "Open Activity");
+            Text("Mode", "Open History");
             Text("Method", "Your recovery file is preserved until the settings are restored.");
         }
         if (state == PlayState.Empty)
@@ -328,14 +417,13 @@ internal static partial class Desktop
         };
         Text(
             "Details",
-            $"RAM free   {m.Ram:0.0} GiB     ·     {GpuDetails(m)}\n" + (recoveryError ?? status)
+            $"RAM free   {(m.RamAvailable ? $"{m.Ram:0.0} GiB" : "—")}     ·     {GpuDetails(m)}\n"
+                + (recoveryError ?? status)
         );
         if (DateTime.UtcNow > noticeTill)
             Text(
                 "Note",
-                SessionMessage(state) != "" ? SessionMessage(state)
-                    : page == 0 && m.Valid && m.Free < 3
-                        ? "Low VRAM. A frame cap cannot free memory used by other apps."
+                SessionMessage(state) != "" ? WidgetSessionDetails(state)
                     : page == 1 ? status
                     : "KVO STAVA   ·   "
                         + (
@@ -371,6 +459,10 @@ internal static partial class Desktop
 
     static void Bind()
     {
+        Text(
+            "BuildVersion",
+            $"v{typeof(Desktop).Assembly.GetName().Version.ToString(3)} · Martin Stankov"
+        );
         Wire("ReadDisplays", () =>
         {
             if (!PeriodDirty() || ResolveEdits())
@@ -382,7 +474,7 @@ internal static partial class Desktop
             int j = i;
             Wire(tabs[i], () =>
             {
-                if (page != j)
+                if (page != j || Control<StackPanel>("SetupPage").IsVisible)
                     Tab(j);
             });
         }
@@ -433,7 +525,7 @@ internal static partial class Desktop
         Wire("Pick", () => Tab(4));
         Wire("ReviewLoad", () => OpenReview(dashboard));
         Wire("PowerAction", () => OpenHealth(ButtonNamed("PowerAction")));
-        Wire("Configure", () => Tab(3));
+
         Wire("Normal", () => LaunchUnchanged(selected));
         Wire("Launch", PrimaryAction);
         Wire("Startup", () =>

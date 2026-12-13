@@ -11,20 +11,35 @@ internal static partial class Desktop
 {
     static ThermalReference reference;
 
+    static void ValidateExportPath(string path)
+    {
+        if (
+            Path.GetFullPath(path)
+                .StartsWith(
+                    Path.TrimEndingDirectorySeparator(LocalData.Root) + Path.DirectorySeparatorChar,
+                    StringComparison.OrdinalIgnoreCase
+                )
+        )
+            throw new IOException("Choose a folder outside the app settings.");
+    }
+
     static async void ScanIncidents()
     {
         var button = ButtonNamed("ScanIncidents");
         if (!button.IsEnabled || testing)
             return;
         button.IsEnabled = false;
+        ButtonNamed("ExportIncidents").IsEnabled = false;
         Text("IncidentList", "Checking the last seven days…");
         try
         {
             var output = await Task.Run(() => IncidentHistory.Scan());
             Text("IncidentList", output);
+            ButtonNamed("ExportIncidents").IsEnabled = true;
         }
         catch (Exception e)
         {
+            Text("IncidentList", "System log unavailable. Refresh to retry.");
             System.Diagnostics.Trace.WriteLine(e);
         }
         finally

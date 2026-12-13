@@ -106,7 +106,7 @@ internal static class Catalog
             DisplayInventory.Ceiling,
             120,
             60,
-            4,
+            0,
             "advice"
         )
         {
@@ -129,7 +129,7 @@ internal static class Catalog
         var paths = File.Exists(Extras)
             ? JsonSerializer.Deserialize<string[]>(File.ReadAllText(Extras)) ?? []
             : Array.Empty<string>();
-        File.WriteAllText(
+        SafeSave.Text(
             Extras,
             JsonSerializer.Serialize(paths.Append(path).Distinct(StringComparer.OrdinalIgnoreCase))
         );
@@ -183,7 +183,7 @@ internal static class Catalog
                                 DisplayInventory.Ceiling,
                                 120,
                                 60,
-                                4,
+                                0,
                                 "advice"
                             );
                         game.Installed = true;

@@ -17,7 +17,8 @@ internal static partial class Desktop
         if (editTitle == null)
             return false;
         var p = settings[editTitle.ID];
-        return Control<Slider>("Ceiling").Value != p.Top
+        return draftIntent != p.Intent
+            || Control<Slider>("Ceiling").Value != p.Top
             || Control<Slider>("Floor").Value != p.Min
             || Check("Eco") != p.Eco
             || Check("Protect") != p.Protect
@@ -35,10 +36,11 @@ internal static partial class Desktop
         string label = page == 1 ? Row(slot)[1] + " brightness" : editTitle.Name + " preferences";
         var choice = MessageBox.Show(
             dashboard,
-            "Save changes to "
-                + label
-                + "?\nChoose No to discard the edits or Cancel to keep editing.",
-            "Unsaved changes",
+            L(
+                $"Save changes to {label}?\nChoose No to discard the edits or Cancel to keep editing.",
+                $"Запазване на промените за {label}?\nИзберете „Не“ за отхвърляне или „Отказ“ за връщане към редактиране."
+            ),
+            L("Unsaved changes", "Незапазени промени"),
             MessageBoxButton.YesNoCancel,
             MessageBoxImage.Question
         );
@@ -49,7 +51,19 @@ internal static partial class Desktop
             if (page == 1)
                 SaveLevels();
             else
+            {
+                if (editTitle == null || Session.Active)
+                {
+                    Notify(
+                        L(
+                            "Your draft is still open. Finish the game before saving.",
+                            "Промените не са запазени. Приключете играта преди запис."
+                        )
+                    );
+                    return false;
+                }
                 SavePreferences();
+            }
         }
         else if (page == 1)
             EditPeriod(slot);
@@ -66,7 +80,7 @@ internal static partial class Desktop
             return;
         try
         {
-            File.WriteAllText(Path.Combine(LocalData.Root, "last-game.txt"), game.ID);
+            SafeSave.Text(Path.Combine(LocalData.Root, "last-game.txt"), game.ID);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

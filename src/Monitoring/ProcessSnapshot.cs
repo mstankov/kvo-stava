@@ -82,11 +82,12 @@ internal record Ranking(string Status, Consumer[] Rows)
         new(
             empty,
             groups
-                .Select(g => new Consumer(g, metric(g) ?? 0))
+                .Select(g => (App: g, Usage: metric(g) ?? 0))
                 .Where(x => x.Usage >= .05 && double.IsFinite(x.Usage))
                 .OrderByDescending(x => x.Usage)
                 .ThenBy(x => x.App.Pid)
                 .Take(3)
+                .Select(x => new Consumer(x.App, x.Usage))
                 .ToArray()
         );
 
@@ -163,7 +164,7 @@ internal sealed class ProcessSnapshot
             .Union(gpu.Keys)
             .Union(vram.Keys)
             .Select(id => new ProcessReading(
-                names.GetValueOrDefault(id, "PID " + id),
+                names.TryGetValue(id, out string name) ? name : $"PID {id}",
                 id,
                 Value(cpu, id),
                 Value(gpu, id),
