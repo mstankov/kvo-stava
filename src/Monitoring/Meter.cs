@@ -56,7 +56,8 @@ partial class Meter
         Ram,
         TotalRam,
         Capacity;
-    public bool Valid;
+    public bool Valid,
+        CpuAvailable;
 
     public static Meter Sample()
     {
@@ -68,7 +69,8 @@ partial class Meter
         if (GetSystemTimes(out i, out k, out u))
         {
             long delta = k + u - total;
-            if (total > 0 && delta > 0)
+            x.CpuAvailable = total > 0 && delta > 0;
+            if (x.CpuAvailable)
                 x.CPU = (int)Math.Max(0, 100 - 100 * (i - idle) / delta);
             total = k + u;
             idle = i;

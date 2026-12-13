@@ -268,6 +268,7 @@ internal static partial class Desktop
                         Safe(CoolingAlert);
                         Safe(PerformanceTick);
                         Safe(RefreshProcesses);
+                        Safe(() => reviewPanel?.Update());
                         if (!testing)
                             Safe(() => Tick(false));
                         RecordChart();

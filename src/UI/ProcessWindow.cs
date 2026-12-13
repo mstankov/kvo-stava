@@ -76,6 +76,8 @@ internal sealed partial class ProcessWindow
         SortBy(metric);
     }
 
+    internal void Filter(string app) => query.Text = app;
+
     public void SortBy(int metric)
     {
         foreach (var column in table.Columns)

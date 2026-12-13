@@ -368,6 +368,7 @@ internal static partial class Desktop
         });
         On("Fold", Fold);
         On("Full", Show);
+        On("WidgetReview", () => OpenReview(widget));
         On("ThermalAction", () => OpenHealth(WidgetButton("ThermalAction")));
         On("OpenOverview", () =>
         {

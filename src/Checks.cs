@@ -10,7 +10,7 @@ internal static partial class Desktop
 {
     static void CheckCooling(Action<bool, string> check)
     {
-        var memory = new MemoryPressure();
+        var memory = new SustainedLoad("RAM");
         var time = DateTime.UtcNow;
         memory.Update(time, 0.2, 16);
         memory.Update(time.AddSeconds(10), 0.2, 16);
@@ -391,6 +391,7 @@ internal static partial class Desktop
         check(!DiagnosticsLog.Enabled, "stop sensor log");
         CheckCooling(check);
         CheckHardwareHealth(check);
+        CheckReview(check);
         var csv = Path.Combine(LocalData.Root, "present.csv");
         using (var writer = new StreamWriter(csv))
         {

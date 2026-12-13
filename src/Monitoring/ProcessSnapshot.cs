@@ -108,8 +108,11 @@ internal sealed class ProcessSnapshot
     public AppGroup[] Groups { get; }
     public AppGroup[] Background { get; }
 
-    public ProcessSnapshot(ProcessReading[] rows, string[] gameNames)
+    internal DateTime Time { get; }
+
+    public ProcessSnapshot(ProcessReading[] rows, string[] gameNames, DateTime? time = null)
     {
+        Time = time ?? DateTime.UtcNow;
         Rows = rows;
         Groups = rows.GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
             .Select(g => new AppGroup(g))

@@ -431,6 +431,7 @@ internal static partial class Desktop
         });
         BindShell();
         Wire("Pick", () => Tab(4));
+        Wire("ReviewLoad", () => OpenReview(dashboard));
         Wire("PowerAction", () => OpenHealth(ButtonNamed("PowerAction")));
         Wire("Configure", () => Tab(3));
         Wire("Normal", () => LaunchUnchanged(selected));

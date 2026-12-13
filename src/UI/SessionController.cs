@@ -26,8 +26,7 @@ internal static partial class Desktop
         lastSample = DateTime.UtcNow;
         Workload.Queue((tracked ?? running)?.Exe ?? []);
         var current = Meter.Sample();
-        ramPressure.Update(lastSample, current.Ram, current.TotalRam);
-        vramPressure.Update(lastSample, current.Free, current.Valid ? current.Capacity : 0);
+        review.Record(lastSample, current);
         samples.Enqueue(current);
         if (!testing)
             DiagnosticsLog.Queue(current, (running ?? tracked)?.Name);

@@ -6,41 +6,12 @@ using System.Windows.Media;
 
 namespace KvoStava;
 
-// A short dip during loading should never become a persistent warning.
-internal sealed class MemoryPressure
-{
-    DateTime? since;
-    DateTime last;
-    internal bool Active { get; private set; }
-
-    internal void Update(DateTime time, double free, double total)
-    {
-        if (
-            time < last
-            || (time - last).TotalSeconds > 12
-            || !(total > 0 && free >= 0 && free <= total)
-            || free >= Math.Min(total * .08, 2)
-        )
-        {
-            Active = false;
-            since = null;
-        }
-        last = time;
-        if (!(total > 0 && free >= 0 && free < Math.Min(total * .05, 1)))
-        {
-            since = null;
-            return;
-        }
-        since ??= time;
-        Active |= (time - since.Value).TotalSeconds >= 15;
-    }
-}
-
 internal static partial class Desktop
 {
     static readonly Brush cautionFill = new SolidColorBrush(Color.FromRgb(90, 60, 18));
-    static readonly MemoryPressure ramPressure = new(),
-        vramPressure = new();
+    static readonly LoadReview review = new();
+    static SustainedLoad ramPressure => review.Resources[2];
+    static SustainedLoad vramPressure => review.Resources[3];
 
     static string HealthReading(CoolingView cooling)
     {
@@ -74,7 +45,15 @@ internal static partial class Desktop
         var telemetry = HealthReading(cooling);
         reading.Text = compact && telemetry == "GPU sensors unavailable" ? "GPU —" : telemetry;
         reading.Foreground = label == "" ? Brushes.LightSteelBlue : Brushes.White;
-        button.Tag = metric;
+        button.CommandParameter = metric;
+        var action = compact ? WidgetButton("WidgetReview") : ButtonNamed("ReviewLoad");
+        action.Content =
+            (compact ? "Review" : "Review load") + (review.Count > 0 ? " · " + review.Count : "");
+        action.Background = review.Count > 0 ? cautionFill : Theme.Brush("ControlFill");
+        action.ToolTip =
+            review.Count > 0
+                ? "Sustained pressure · " + review.Summary
+                : "Check CPU, GPU and memory pressure";
         button.Background =
             fan ? Brushes.Maroon
             : label != "" ? cautionFill
@@ -94,7 +73,7 @@ internal static partial class Desktop
 
     static void OpenHealth(Button button)
     {
-        if (button.Tag is int metric && metric >= 0)
+        if (button.CommandParameter is int metric && metric >= 0)
         {
             OpenProcesses(Window.GetWindow(button), metric, true);
             return;

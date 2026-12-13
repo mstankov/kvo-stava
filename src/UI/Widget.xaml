@@ -272,7 +272,15 @@
               />
               <TextBlock Name="Thermal" VerticalAlignment="Center" FontSize="12" />
             </StackPanel>
-          </Button><TextBlock
+          </Button><Button
+            Name="WidgetReview"
+            Content="Review"
+            Height="22"
+            FontSize="11"
+            Margin="0,0,5,0"
+            DockPanel.Dock="Left"
+          /><TextBlock
+            VerticalAlignment="Center"
             Name="Work"
             Foreground="#B0BED2"
             TextTrimming="CharacterEllipsis"

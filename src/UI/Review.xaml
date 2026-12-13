@@ -1,0 +1,60 @@
+<Window
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  Title="KVO STAVA · Review load"
+  Width="720"
+  Height="700"
+  MinWidth="620"
+  MinHeight="410"
+  WindowStartupLocation="CenterOwner"
+  Background="{DynamicResource CanvasBrush}"
+  Foreground="#F1F4FC"
+  FontFamily="Segoe UI"
+  FontSize="13"
+>
+  <Border Background="{DynamicResource CanvasBrush}" Padding="20">
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+      <DockPanel>
+        <Button
+          Name="Recheck"
+          Content="Refresh list"
+          Width="110"
+          DockPanel.Dock="Right"
+        /><TextBlock FontWeight="SemiBold" FontSize="23" VerticalAlignment="Center">
+          Review load
+        </TextBlock>
+      </DockPanel>
+      <UniformGrid Grid.Row="1" Name="Stats" Rows="1" Margin="-4,14" />
+      <StackPanel Grid.Row="2" Margin="0,0,0,10">
+        <TextBlock Name="Lead" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap" />
+        <TextBlock Name="Context" Foreground="#BCC8D9" Margin="0,4,0,0" TextWrapping="Wrap" />
+      </StackPanel>
+      <ScrollViewer Name="ReviewScroll" VerticalScrollBarVisibility="Auto" Grid.Row="3">
+        <StackPanel Name="Candidates" />
+      </ScrollViewer>
+      <StackPanel Grid.Row="4">
+        <TextBlock
+          Name="Feedback"
+          TextWrapping="Wrap"
+          Foreground="{DynamicResource Accent}"
+          Margin="0,6"
+          AutomationProperties.LiveSetting="Polite"
+        />
+        <DockPanel>
+          <Button
+            Name="Inspect"
+            Content="All processes"
+            Width="120"
+            DockPanel.Dock="Right"
+            Margin="10,0,0,0"
+          />
+          <TextBlock Foreground="#BCC8D9" VerticalAlignment="Center" TextWrapping="Wrap">
+            App readings show recent use across adapters. Shared memory can overlap. Closing a window may leave background tasks running.
+          </TextBlock>
+        </DockPanel>
+      </StackPanel>
+    </Grid>
+  </Border>
+</Window>
