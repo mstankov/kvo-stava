@@ -7,11 +7,24 @@
 
 # KVO STAVA
 
-**KVO STAVA helps you game with Blender, Unity or other work still open.** Smart Launch checks CPU, GPU and memory use, then suggests a frame cap for supported games. Pin the widget on another screen to see which apps are busy. Schedule brightness for each compatible monitor and choose a mascot that reacts to system load.
+**KVO STAVA helps you game with Blender, Unity or other work still open.** See what’s using your PC, choose a frame cap before launch and track how the session went.
 
 Created by [Martin Stankov](https://stankovsolutions.com) · [MIT](LICENSE) · Windows x64 · 1.0.1 preview
 
 This development preview is undergoing compatibility testing. See [roadmap verification](docs/ROADMAP-VERIFICATION.md) for what has been tested and the remaining release gates.
+
+## Features
+
+- **Game library** — Discover Steam, Epic and other supported games, add local games manually and find favourites quickly.
+- **Smart Launch** — Get an FPS cap recommendation based on current CPU, GPU, RAM and VRAM use. Choose from six goals, including High refresh, Multitask and Quiet play.
+- **Temporary game profiles** — Review changes for supported games before launch. KVO STAVA backs up managed settings and restores them after exit. Games opened elsewhere are monitored only.
+- **Live monitoring** — Follow CPU and GPU load, memory, temperatures, power, fan speeds, disk and network activity where available.
+- **Process rankings** — Search running apps and see which ones use the most CPU, GPU, RAM or VRAM.
+- **Load review** — Spot sustained pressure across several resources, protect important apps, request a normal close for eligible windows and compare usage afterward.
+- **Desktop widget** — Pin a resizable view to any monitor, reorder readings, adjust opacity or let clicks pass through. Choose a load-responsive mascot and theme.
+- **Display schedules** — Set brightness by time of day on compatible SDR monitors or adjust SDR white levels on HDR displays. Hold a period or pause changes.
+- **Health alerts** — Review simultaneous issues, snooze advisories and compare recent Windows incidents with recorded sensor readings.
+- **Session history and exports** — Compare game sessions, optionally sample FPS and frame times with compatible tools, and export reports or logs with Ctrl+E.
 
 ## What to do next
 
