@@ -86,6 +86,22 @@ internal static partial class Desktop
             "empty action"
         );
         selected.Installed = true;
+        // A driver-managed game has different launch choices on a clean Windows runner.
+        data = new Meter { Adapter = null };
+        Refresh();
+        check(
+            CurrentState == PlayState.Ready
+                && ButtonNamed("Normal").Visibility == Visibility.Collapsed
+                && ButtonNamed("Launch").IsEnabled,
+            "no adapter keeps launcher available without redundant direct action"
+        );
+        data.Adapter = new VideoAdapter(
+            new(0, 0x52),
+            "Fixture NVIDIA",
+            VideoAdapters.Nvidia,
+            8UL << 30,
+            false
+        );
         Refresh();
         check(
             CurrentState == PlayState.Ready

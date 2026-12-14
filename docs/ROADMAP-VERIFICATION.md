@@ -30,7 +30,9 @@ To compare, repeat runs in both orders from the same directory. Set the test she
 
 ### Interface pass
 
-[Screen review and design plan](INTERFACE-PLAN.md). After the redesign, 353 isolated checks passed including keyboard inspection of chart samples, absent GPU values and persistence of the memory preference. A 90-second combined offscreen run with motion enabled reached 139.99 MiB peak working set and ended at 180.4 MiB private commit. CPU averaged 0.48%, update P95 was 58 ms and timer delay P95 was 30.5 ms. The earlier combined runs suppressed UI transitions in test mode. These numbers represent different runs, not a controlled estimate of animation cost.
+[Screen review and design plan](INTERFACE-PLAN.md). After the redesign, 354 isolated checks passed including keyboard inspection of chart samples, absent GPU values and persistence of the memory preference. A 90-second combined offscreen run with motion enabled reached 139.99 MiB peak working set and ended at 180.4 MiB private commit. CPU averaged 0.48%, update P95 was 58 ms and timer delay P95 was 30.5 ms. The earlier combined runs suppressed UI transitions in test mode. These numbers represent different runs, not a controlled estimate of animation cost.
+
+The 1.0.1 package also passed the 150,000,000-byte lifetime working-set check across all nine scenarios in a separate short run (10 measured seconds per scenario). The maximum was 139.99 MiB. In the combined scenario the short run saw a 210 ms update P95 over only three measured updates, including first page visits. Compare against longer runs before drawing conclusions about startup and sustained use. The launch-state tests explicitly exercise both an unavailable adapter and a simulated NVIDIA adapter so results do not depend on the CI machine.
 
 ## Earlier verification · 14 December 2026
 
