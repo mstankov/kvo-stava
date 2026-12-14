@@ -29,7 +29,7 @@ internal static partial class Desktop
         if (CanAnimate && from.A != 0 && from != to)
             tint.BeginAnimation(
                 GradientStop.ColorProperty,
-                new ColorAnimation(from, to, TimeSpan.FromMilliseconds(650))
+                new ColorAnimation(from, to, TimeSpan.FromMilliseconds(165))
                 {
                     FillBehavior = FillBehavior.Stop,
                 }
@@ -41,7 +41,7 @@ internal static partial class Desktop
     {
         if (!File.Exists(AvatarFile))
             return 0;
-        return Math.Max(0, Array.IndexOf(Mascot.Names, File.ReadAllText(AvatarFile).Trim()));
+        return Mascot.ThemeIndex(File.ReadAllText(AvatarFile).Trim());
     }
 
     static void BindAppearance()
@@ -87,7 +87,7 @@ internal static partial class Desktop
             Show();
             Tab(5);
             if (page == 5)
-                Control<ScrollViewer>("Scroll").ScrollToTop();
+                Control<UniformGrid>("Characters").BringIntoView();
         }
         Wire("Avatar", Open);
         On("WAvatar", Open);
@@ -114,7 +114,7 @@ internal static partial class Desktop
                     {
                         Source = Mascot.Preview(mood, set),
                         Margin = new Thickness(1),
-                        ToolTip = Mascot.States[mood],
+                        ToolTip = Translate(Mascot.States[mood]),
                     }
                 );
             body.Children.Add(previews);
@@ -164,7 +164,7 @@ internal static partial class Desktop
             var label = (TextBlock)((StackPanel)card.Content).Children[2];
             label.Text = active ? L("✓ Selected", "✓ Избран") : L("Select", "Избери");
             System.Windows.Automation.AutomationProperties.SetItemStatus(card, label.Text);
-            label.Foreground = active ? Brushes.White : Brushes.LightSteelBlue;
+            label.Foreground = active ? Theme.Brush("TextBrush") : Theme.Brush("Muted");
         }
     }
 }

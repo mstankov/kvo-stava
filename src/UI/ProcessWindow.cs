@@ -28,6 +28,11 @@ internal sealed partial class ProcessWindow
         );
         window = (Window)System.Windows.Markup.XamlReader.Load(stream);
         window.Owner = parent;
+        var area = SystemParameters.WorkArea;
+        window.MinWidth = Math.Min(window.MinWidth, area.Width);
+        window.MinHeight = Math.Min(window.MinHeight, area.Height);
+        window.Width = Math.Min(window.Width, area.Width);
+        window.Height = Math.Min(window.Height, area.Height);
         window.Icon = parent.Icon ?? Mascot.ImageFor(1, 0);
         table = Find<DataGrid>("List");
         table.AddHandler(
@@ -53,11 +58,32 @@ internal sealed partial class ProcessWindow
         Desktop.TranslateDialog(window);
         table.Columns[0].Header = Desktop.L("Process", "Процес");
         query = Find<TextBox>("Query");
+        var clear = Find<Button>("ClearQuery");
+        clear.Style = (Style)parent.FindResource(typeof(Button));
+        clear.Content = Desktop.L("Clear", "Изчисти");
+        clear.Click += (_, _) =>
+        {
+            query.Clear();
+            query.Focus();
+        };
+        table.Sorting += (_, e) =>
+        {
+            e.Handled = true;
+            var direction =
+                e.Column.SortDirection == ListSortDirection.Descending
+                    ? ListSortDirection.Ascending
+                    : ListSortDirection.Descending;
+            foreach (var column in table.Columns)
+                column.SortDirection = null;
+            e.Column.SortDirection = direction;
+            Populate(resetScroll: true);
+        };
         var pause = Find<Button>("PauseList");
         pause.Style = (Style)parent.FindResource(typeof(Button));
         pause.Click += (_, _) =>
         {
             paused = !paused;
+            Status();
             pause.Content = Desktop.Translate(paused ? "Resume updates" : "Pause updates");
             if (!paused)
                 refresh();
@@ -76,6 +102,22 @@ internal sealed partial class ProcessWindow
             }
         };
         SortBy(metric);
+    }
+
+    void Status()
+    {
+        string time = snapshot?.Time.ToLocalTime().ToString("T") ?? "—";
+        Find<TextBlock>("Status").Text =
+            (
+                paused
+                    ? Desktop.L("Paused at ", "Спряно в ")
+                    : Desktop.L("Sampled at ", "Измерено в ")
+            )
+            + time
+            + Desktop.L(
+                " · CPU is normalized. VRAM can span adapters. Working sets can overlap.",
+                " · CPU е нормализиран. VRAM може да обхваща различни адаптери. Работните множества може да се припокриват."
+            );
     }
 
     internal void Filter(string app) => query.Text = app;
@@ -126,6 +168,7 @@ internal sealed partial class ProcessWindow
         if (paused || snapshot == next)
             return;
         snapshot = next;
+        Status();
         Populate();
     }
 
@@ -151,7 +194,7 @@ internal sealed partial class ProcessWindow
             .Select(c => (column: c, direction: c.SortDirection.Value))
             .ToArray();
         double offset = scroll?.VerticalOffset ?? 0;
-        int? selected = (table.SelectedItem as ProcessReading)?.Pid;
+        var selected = table.SelectedItem as ProcessReading;
         table.ItemsSource = rows;
         using (table.Items.DeferRefresh())
         {
@@ -159,6 +202,13 @@ internal sealed partial class ProcessWindow
             foreach (var pair in sort)
             {
                 pair.column.SortDirection = pair.direction;
+                if (pair.column.SortMemberPath is "Cpu" or "Gpu" or "Ram" or "Vram")
+                    table.Items.SortDescriptions.Add(
+                        new SortDescription(
+                            "Missing" + pair.column.SortMemberPath,
+                            ListSortDirection.Ascending
+                        )
+                    );
                 table.Items.SortDescriptions.Add(
                     new SortDescription(pair.column.SortMemberPath, pair.direction)
                 );
@@ -167,7 +217,11 @@ internal sealed partial class ProcessWindow
         if (offset > 0)
             scroll?.ScrollToVerticalOffset(resetScroll ? 0 : offset);
         if (selected != null)
-            table.SelectedItem = rows.FirstOrDefault(r => r.Pid == selected);
+            table.SelectedItem = rows.FirstOrDefault(r =>
+                r.Pid == selected.Pid
+                && r.Name == selected.Name
+                && r.StartTicks == selected.StartTicks
+            );
         Find<TextBlock>("Count").Text = Desktop.L(
             $"{rows.Length} of {snapshot.Rows.Length}",
             $"{rows.Length} от {snapshot.Rows.Length}"

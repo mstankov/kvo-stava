@@ -11,7 +11,7 @@ dotnet build src --configuration Release --no-restore -warnaserror
 $folder = (Resolve-Path 'src/bin/Release/net10.0-windows/win-x64').Path
 $report = Join-Path $folder 'test-result.log'
 if (Test-Path $report) { Remove-Item -LiteralPath $report }
-$process = Start-Process (Join-Path $folder 'KvoStava.exe') -ArgumentList /test -WindowStyle Hidden -PassThru
+$process = Start-Process (Join-Path $folder 'WhatNow.exe') -ArgumentList /test -WindowStyle Hidden -PassThru
 if (-not $process.WaitForExit(90000)) { throw 'UI checks timed out' }
 if ($process.ExitCode -ne 0) {
     Get-Content (Join-Path $folder 'Error.log') -ErrorAction SilentlyContinue

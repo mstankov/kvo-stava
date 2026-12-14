@@ -1,15 +1,15 @@
 <Window
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-  Title="KVO STAVA · Review load"
-  Width="740"
-  Height="690"
+  Title="WHAT NOW · Review load"
+  Width="840"
+  Height="710"
   MinWidth="580"
   MinHeight="410"
   WindowStartupLocation="CenterOwner"
   Background="{DynamicResource CanvasBrush}"
-  Foreground="#F1F4FC"
+  Foreground="{DynamicResource TextBrush}"
   FontFamily="Segoe UI"
-  FontSize="13"
+  FontSize="14"
 >
   <Border Background="{DynamicResource CanvasBrush}" Padding="20,16">
     <Grid>
@@ -34,18 +34,26 @@
           Review load
         </TextBlock>
       </DockPanel>
-      <UniformGrid Grid.Row="1" Name="Stats" Rows="1" Margin="-4,12,-4,14" />
-      <StackPanel Grid.Row="2" Margin="0,0,0,10">
-        <TextBlock Name="Lead" FontWeight="SemiBold" FontSize="17" TextWrapping="Wrap" />
-        <TextBlock Name="Context" Foreground="#BCC8D9" Margin="0,4,0,0" TextWrapping="Wrap" />
-      </StackPanel>
       <ScrollViewer
         Name="ReviewScroll"
         VerticalScrollBarVisibility="Auto"
         HorizontalScrollBarVisibility="Disabled"
-        Grid.Row="3"
+        Grid.Row="1"
+        Grid.RowSpan="3"
       >
-        <StackPanel Name="Candidates" />
+        <StackPanel>
+          <UniformGrid Name="Stats" Rows="1" Margin="-4,12,-4,14" />
+          <StackPanel Margin="0,0,0,10">
+            <TextBlock Name="Lead" FontWeight="SemiBold" FontSize="17" TextWrapping="Wrap" />
+            <TextBlock
+              Name="Context"
+              Foreground="{DynamicResource Muted}"
+              Margin="0,4,0,0"
+              TextWrapping="Wrap"
+            />
+          </StackPanel>
+          <StackPanel Name="Candidates" />
+        </StackPanel>
       </ScrollViewer>
       <Border
         Grid.Row="4"
@@ -66,7 +74,7 @@
           />
           <TextBlock
             Name="Measurements"
-            Foreground="#DDE5F3"
+            Foreground="{DynamicResource TextBrush}"
             TextWrapping="Wrap"
             Margin="0,4,0,0"
             Visibility="Collapsed"
@@ -81,7 +89,11 @@
           DockPanel.Dock="Right"
           Margin="10,0,0,0"
         />
-        <TextBlock Foreground="#BCC8D9" VerticalAlignment="Center" TextWrapping="Wrap">
+        <TextBlock
+          Foreground="{DynamicResource Muted}"
+          VerticalAlignment="Center"
+          TextWrapping="Wrap"
+        >
           Recent app use shows where to look. Shared memory can overlap.
         </TextBlock>
       </DockPanel>

@@ -29,7 +29,7 @@ internal static partial class Desktop
             return;
         var shift = new TranslateTransform();
         element.RenderTransform = shift;
-        shift.BeginAnimation(TranslateTransform.YProperty, Ease(6, 0, 205));
+        shift.BeginAnimation(TranslateTransform.YProperty, Ease(5, 0, 160));
         Fade(element);
     }
 

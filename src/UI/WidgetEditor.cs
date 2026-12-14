@@ -12,10 +12,15 @@ namespace KvoStava;
 
 internal static partial class Desktop
 {
-    static void EditWidgetModules(Window parent)
+    static Action refreshWidgetPreview;
+
+    static void EditWidgetModules(
+        Window parent,
+        Action<Window, ListBox, CheckBox, TextBlock> inspect = null
+    )
     {
         var editor = CreateWidgetEditor(parent, L("Widget content", "Съдържание на уиджета"));
-        AddWidgetEditorLabel(editor.Body, L("Context", "Съдържание"));
+        AddWidgetEditorLabel(editor.Body, L("Content and size", "Съдържание и размер"));
         var context = new ComboBox
         {
             ItemsSource = new[]
@@ -28,17 +33,116 @@ internal static partial class Desktop
             Margin = new Thickness(0, 0, 0, 12),
         };
         AutomationProperties.SetName(context, L("Widget context", "Съдържание на уиджета"));
-        editor.Body.Children.Add(context);
+        var presentation = new ComboBox
+        {
+            ItemsSource = Enum.GetValues<WidgetPresentation>().Select(WidgetSizeLabel).ToArray(),
+            SelectedIndex = (int)WidgetView,
+            Margin = new Thickness(10, 0, 0, 12),
+        };
+        AutomationProperties.SetName(presentation, L("Widget size", "Размер на уиджета"));
+        var choices = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1 };
+        choices.Children.Add(context);
+        choices.Children.Add(presentation);
+        editor.Body.Children.Add(choices);
 
+        var preview = new TextBlock
+        {
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 15,
+            Margin = new Thickness(0, 6, 0, 10),
+        };
+        var large = new CheckBox
+        {
+            Content = L(
+                "Larger readings · pin the first two checked items",
+                "Едри показания · първите два избрани показателя"
+            ),
+            IsChecked = largeWidgetText,
+            Foreground = editor.Window.Foreground,
+            Margin = new Thickness(0, 0, 0, 8),
+        };
+        editor.Body.Children.Add(large);
+        var tray = (DockPanel)((Border)editor.Window.Content).Child;
+        var previewHost = new Border
+        {
+            Child = preview,
+            Background = SystemParameters.HighContrast
+                ? SystemColors.WindowBrush
+                : Theme.Brush("Surface"),
+            Padding = new Thickness(10, 4, 10, 0),
+            Margin = new Thickness(0, 0, 0, 10),
+            CornerRadius = new CornerRadius(8),
+        };
+        DockPanel.SetDock(previewHost, Dock.Top);
+        if (editor.Window.MaxHeight >= 550)
+            tray.Children.Insert(1, previewHost);
+        else
+            editor.Body.Children.Insert(0, previewHost);
         var readings = AddModuleList(editor.Body, L("Readings", "Показатели"));
         var panels = AddModuleList(editor.Body, L("Panels", "Панели"));
         AddWidgetEditorDescription(
             editor.Body,
             L(
-                "Warnings stay visible in every size. Thin shows readings only. The session panel appears in Expanded.",
-                "Предупрежденията се виждат при всеки размер. Тънкият изглед показва показателите. Панелът за сесията е в разширения изглед."
+                "Warnings stay visible in every size. Glance shows readings only. The session panel appears in Expanded.",
+                "Предупрежденията се виждат при всеки размер. Краткият изглед показва показателите. Панелът за сесията е в разширения изглед."
             )
         );
+        string display =
+            model.Length == 0 ? L("Default display", "Основен екран") : Friendly(model);
+        void Preview()
+        {
+            var items = readings
+                .Items.OfType<ListBoxItem>()
+                .Select(Choice)
+                .Where(m => m.Visible)
+                .Take(large.IsChecked == true ? 2 : 10)
+                .ToArray();
+            int count = items.Length;
+            editor.Save.IsEnabled = count > 0;
+            var view = (WidgetPresentation)presentation.SelectedIndex;
+            var height = Math.Max(
+                PreferredWidgetHeight(view),
+                WidgetMinimumFor(view, count, widget.Width, large.IsChecked == true)
+            );
+            string summary = string.Join(
+                " · ",
+                items.Select(m =>
+                {
+                    int i = (int)m.Id;
+                    return i < 4
+                        ? m.Id.ToString().ToUpperInvariant()
+                            + (i >= 2 ? L(" used ", " заета ") : " ")
+                            + ReadMeter(i).ValueText.Replace(' ', '\u00A0')
+                        : m.Label;
+                })
+            );
+            string selectedPanels = string.Join(
+                " · ",
+                panels
+                    .Items.OfType<ListBoxItem>()
+                    .Select(Choice)
+                    .Where(m =>
+                        m.Visible
+                        && view != WidgetPresentation.Thin
+                        && (view == WidgetPresentation.Expanded || m.Id == WidgetModule.Monitor)
+                    )
+                    .Select(m => m.Label)
+            );
+
+            preview.Text =
+                $"{WidgetSizeLabel(view)}  ·  {context.SelectedItem}  ·  {widget.Width:0} × {height:0}\n{display}  ·  {opacity}%  ·  {(large.IsChecked == true ? L("Large", "Едри") : L("Standard", "Стандартни"))}\n"
+                + (
+                    count > 0
+                        ? summary
+                        : L("Select at least one reading.", "Изберете поне един показател.")
+                )
+                + (selectedPanels.Length == 0 ? "" : "\n" + selectedPanels);
+        }
+        presentation.SelectionChanged += (_, _) => Preview();
+        context.SelectionChanged += (_, _) => Preview();
+        large.Click += (_, _) => Preview();
+        readings.SelectionChanged += (_, _) => Preview();
+        panels.SelectionChanged += (_, _) => Preview();
         void Load(IEnumerable<WidgetModuleOption> options)
         {
             readings.Items.Clear();
@@ -61,6 +165,7 @@ internal static partial class Desktop
                         ? null
                         : (Style)widget.FindResource(typeof(ListBoxItem)),
                 };
+                check.Click += (_, _) => Preview();
                 check.GotKeyboardFocus += (_, _) => row.IsSelected = true;
                 (option.Id < WidgetModule.Monitor ? readings : panels).Items.Add(row);
             }
@@ -73,26 +178,57 @@ internal static partial class Desktop
         {
             Load(DefaultWidgetModules());
             context.SelectedIndex = 0;
+            presentation.SelectedIndex = (int)WidgetPresentation.Expanded;
+            large.IsChecked = false;
+            Preview();
         };
         editor.Body.Children.Add(reset);
         Load(widgetModules);
+        Preview();
 
         static WidgetModuleOption Choice(ListBoxItem row) =>
             new((WidgetModule)row.Tag, ((CheckBox)row.Content).IsChecked == true);
 
-        ShowWidgetEditor(editor.Window, editor.Save, () =>
+        if (testing && inspect != null)
         {
-            SaveWidgetModules(
-                readings
-                    .Items.Cast<ListBoxItem>()
-                    .Concat(panels.Items.Cast<ListBoxItem>())
-                    .Select(Choice)
-                    .ToArray()
-            );
-            layout = context.SelectedIndex;
-            SaveUI();
-            PaintWidget();
-        });
+            editor.Window.WindowStartupLocation = WindowStartupLocation.Manual;
+            editor.Window.Left = -9000;
+            editor.Window.Top = -9000;
+            editor.Window.ShowActivated = false;
+            editor.Window.Show();
+            try
+            {
+                inspect(editor.Window, readings, large, preview);
+            }
+            finally
+            {
+                editor.Window.Close();
+            }
+            return;
+        }
+        refreshWidgetPreview = Preview;
+        try
+        {
+            ShowWidgetEditor(editor.Window, editor.Save, () =>
+            {
+                SaveWidgetModules(
+                    readings
+                        .Items.Cast<ListBoxItem>()
+                        .Concat(panels.Items.Cast<ListBoxItem>())
+                        .Select(Choice)
+                        .ToArray()
+                );
+                largeWidgetText = large.IsChecked == true;
+                ArrangeWidgetModules();
+                ApplyWidgetView((WidgetPresentation)presentation.SelectedIndex);
+                ChangeInterface(motion, alerts, context.SelectedIndex);
+                PaintWidget();
+            });
+        }
+        finally
+        {
+            refreshWidgetPreview = null;
+        }
     }
 
     static ListBox AddModuleList(WpfPanel body, string title)
@@ -149,6 +285,49 @@ internal static partial class Desktop
                 (change < 0 && up.IsEnabled || !down.IsEnabled ? up : down).Focus();
         }
 
+        Point start = default;
+        ListBoxItem dragged = null;
+        ListBoxItem Hit(object source) =>
+            source is DependencyObject child
+                ? ItemsControl.ContainerFromElement(list, child) as ListBoxItem
+                : null;
+        var dragFormat = "KvoWidgetReorder" + Guid.NewGuid().ToString("N");
+        list.AllowDrop = true;
+        list.PreviewMouseLeftButtonDown += (_, e) =>
+        {
+            dragged = Hit(e.OriginalSource);
+            start = e.GetPosition(list);
+        };
+        list.PreviewMouseMove += (_, e) =>
+        {
+            if (
+                dragged == null
+                || e.LeftButton != MouseButtonState.Pressed
+                || Math.Abs(e.GetPosition(list).Y - start.Y)
+                    < SystemParameters.MinimumVerticalDragDistance
+            )
+                return;
+            var source = dragged;
+            dragged = null;
+            list.SelectedItem = source;
+            DragDrop.DoDragDrop(list, new DataObject(dragFormat, true), DragDropEffects.Move);
+        };
+        list.DragOver += (_, e) =>
+        {
+            e.Effects =
+                list.SelectedIndex >= 0 && e.Data.GetDataPresent(dragFormat)
+                    ? DragDropEffects.Move
+                    : DragDropEffects.None;
+            e.Handled = true;
+        };
+        list.Drop += (_, e) =>
+        {
+            if (e.Data.GetDataPresent(dragFormat) && Hit(e.OriginalSource) is { } target)
+            {
+                Move(list.Items.IndexOf(target) - list.SelectedIndex);
+                e.Handled = true;
+            }
+        };
         up.Click += (_, _) => Move(-1);
         down.Click += (_, _) => Move(1);
         list.SelectionChanged += (_, _) => RefreshActions();
@@ -165,6 +344,7 @@ internal static partial class Desktop
             )
             {
                 check.IsChecked = check.IsChecked != true;
+                check.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 e.Handled = true;
             }
         };
@@ -184,8 +364,8 @@ internal static partial class Desktop
         AddWidgetEditorDescription(
             editor.Body,
             L(
-                "Drag the bottom corner to fine-tune the size.",
-                "Плъзнете долния ъгъл, за да настроите размера."
+                "Drag the bottom corner or press Ctrl+Shift+arrows to resize.",
+                "Плъзнете долния ъгъл или натиснете Ctrl+Shift+стрелки за преоразмеряване."
             )
         );
         ShowWidgetEditor(editor.Window, editor.Save, () =>
@@ -198,7 +378,7 @@ internal static partial class Desktop
     static string WidgetSizeLabel(WidgetPresentation view) =>
         view switch
         {
-            WidgetPresentation.Thin => L("Thin", "Тънък"),
+            WidgetPresentation.Thin => L("Glance", "Кратък"),
             WidgetPresentation.Compact => L("Compact", "Компактен"),
             _ => L("Expanded", "Разширен"),
         };
@@ -283,7 +463,7 @@ internal static partial class Desktop
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = SystemParameters.HighContrast
                     ? SystemColors.WindowTextBrush
-                    : Brushes.LightSteelBlue,
+                    : Theme.Brush("Muted"),
                 Margin = new Thickness(0, 0, 0, 8),
             }
         );
@@ -311,7 +491,7 @@ internal static partial class Desktop
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             ResizeMode = ResizeMode.NoResize,
             ShowInTaskbar = false,
-            Width = 410,
+            Width = Math.Min(460, SystemParameters.WorkArea.Width),
             MaxHeight = Math.Max(240, SystemParameters.WorkArea.Height - 30),
             SizeToContent = SizeToContent.Height,
             Background = SystemParameters.HighContrast
@@ -324,7 +504,7 @@ internal static partial class Desktop
             FontSize = 13,
         };
         var panel = new DockPanel { Margin = new Thickness(15) };
-        window.Content = panel;
+        window.Content = new Border { Child = panel, Background = window.Background };
         var titleBlock = new TextBlock
         {
             Text = title,

@@ -12,8 +12,50 @@ internal static partial class Desktop
 {
     static readonly Dictionary<string, string> dashboardBulgarian = new(StringComparer.Ordinal)
     {
+        ["Widgets"] = "Уиджети",
+        ["Refresh to check for Windows events."] = "Опреснете за събития в Windows.",
+        ["Preferences save immediately. Editors with an Apply button keep a draft."] =
+            "Промените се записват веднага, освен когато има бутон за прилагане.",
+        ["Language"] = "Език",
+        ["Local history can include game and app names. Frame sampling is enabled per game."] =
+            "Локалната история може да съдържа имена на игри и приложения. Кадрите се измерват за всяка игра поотделно.",
+        ["Monitoring and recording"] = "Наблюдение и записи",
+        ["Startup and memory"] = "Стартиране и памет",
+        ["Appearance and language"] = "Изглед и език",
+        ["About and help"] = "Информация и помощ",
+        ["First session"] = "Първа сесия",
+        ["Second session"] = "Втора сесия",
+        ["Sessions"] = "Сесии",
+        ["Hardware details"] = "Хардуерни данни",
+        ["Morning"] = "Сутрин",
+        ["Afternoon"] = "Следобед",
+        ["Evening"] = "Вечер",
+        ["Night"] = "Нощ",
+        ["Read only"] = "Само четене",
+        ["White unavailable"] = "Няма данни за бялото",
+        ["DDC unavailable"] = "DDC недостъпен",
+        ["Save reference"] = "Запази база",
+        ["Unmanaged"] = "Без управление",
+        ["Historical trends"] = "Тенденции",
+        ["Incident timeline"] = "Хронология на събитията",
+        ["_Refresh"] = "_Опресни",
+        ["_Close"] = "_Затвори",
+        ["Earlier sensor readings"] = "По-ранни данни от сензори",
+        ["Reading daily sensor summaries…"] = "Четене на дневни обобщения…",
+        [
+            "Windows events from the last seven days. An unexpected restart is recorded at the next boot. These events and readings do not establish cause."
+        ] =
+            "Събития на Windows от последните седем дни. Неочакван рестарт се записва при следващо зареждане. Данните не установяват причината.",
+        [
+            "Past seven complete UTC days compared with the previous seven. Each sampled day has equal weight. GPU comparisons match driver and power range."
+        ] =
+            "Сравнение на последните седем пълни дни по UTC с предходните седем. Дните имат еднаква тежест. За GPU се сравняват еднакви драйвери и мощност.",
+        ["Waiting for at least two sampled days with 20 readings each in both weeks."] =
+            "Нужни са поне два дни с по 20 измервания във всяка седмица.",
+        ["No comparable weeks in local history. Enable local sensor logging to start a baseline."] =
+            "Няма сравними седмици. Включете локалната история на сензорите за база.",
         ["Export records (Ctrl+E)"] = "Експорт на записи (Ctrl+E)",
-        ["KVO STAVA · Processes"] = "KVO STAVA · Процеси",
+        ["WHAT NOW · Processes"] = "WHAT NOW · Процеси",
         ["Running processes"] = "Активни процеси",
         ["Pause updates"] = "Пауза",
         ["Resume updates"] = "Продължи",
@@ -22,13 +64,13 @@ internal static partial class Desktop
             "GPU shows the busiest engine. RAM is the working set. A dash means no reading. Esc closes this window."
         ] =
             "GPU показва най-натоварения блок, RAM — работния набор. Тире означава липса на данни. Esc затваря прозореца.",
-        ["KVO STAVA · Review load"] = "KVO STAVA · Натоварване",
+        ["WHAT NOW · Review load"] = "WHAT NOW · Натоварване",
         ["App protection"] = "Защита",
         ["All processes"] = "Всички процеси",
         ["Refresh list"] = "Опресни",
         ["Recent app use shows where to look. Shared memory can overlap."] =
             "Споделената памет може да бъде отчетена повече от веднъж.",
-        ["KVO STAVA · App protection"] = "KVO STAVA · Защита",
+        ["WHAT NOW · App protection"] = "WHAT NOW · Защита",
         ["Review can show protected apps' resource use. It skips close requests for them."] =
             "Защитените приложения се показват в списъка без опция за затваряне.",
         ["One executable name per line"] = "По едно име на програма на ред",
@@ -36,10 +78,9 @@ internal static partial class Desktop
         ["Save"] = "Запази",
         ["Cancel"] = "Отказ",
         ["Restore defaults"] = "Върни началните",
-        ["Calm"] = "Спокойствие",
-        ["Curious"] = "Любопитство",
-        ["Under load"] = "Под товар",
-        ["Mind blown"] = "Претоварване",
+        ["Light load"] = "Ниско натоварване",
+        ["Moderate load"] = "Умерен товар",
+        ["High load"] = "Високо натоварване",
         ["Light system load"] = "Леко натоварване",
         ["Before you play"] = "Преди игра",
         ["Partial GPU readings"] = "Непълни данни за GPU",
@@ -53,7 +94,7 @@ internal static partial class Desktop
         ["EXTERNAL GAME"] = "ВЪНШНА ИГРА",
         ["SMART LAUNCH"] = "УМНО СТАРТИРАНЕ",
         ["Session in progress"] = "Активна сесия",
-        ["No launch limit applied by KVO STAVA."] = "KVO STAVA не ограничава кадрите.",
+        ["No launch limit applied by WHAT NOW."] = "WHAT NOW не ограничава кадрите.",
         ["Link a game for launch recommendations. Monitoring works on its own."] =
             "Добавете игра за препоръки. Наблюдението работи и самостоятелно.",
         ["High GPU use can be normal in a game. Review apps if frames stutter."] =
@@ -114,7 +155,30 @@ internal static partial class Desktop
         ["Keep room for editors"] = "Остави резерв за редактори",
         ["Heavy load"] = "Високо натоварване",
         ["Reserve more resources for work"] = "Остави повече ресурси за работа",
-        ["Review load"] = "Преглед на натоварването",
+        ["Open WHAT NOW"] = "Отвори WHAT NOW",
+        ["Show / unlock widget"] = "Покажи / отключи уиджета",
+        ["Automatic brightness"] = "Автоматична яркост",
+        ["Game library"] = "Библиотека с игри",
+        ["History and recovery"] = "История и възстановяване",
+        ["Stop sensor logging"] = "Спри записа на сензорите",
+        ["Sensor log error · Stop logging"] = "Грешка при запис · Спри записа",
+        ["Start local sensor logging"] = "Записвай сензорите локално",
+        ["Open sensor logs"] = "Отвори записите на сензорите",
+        ["Busy background app"] = "Натоварено фоново приложение",
+        ["Several CPU threads are busy"] = "Няколко нишки на процесора са заети",
+        ["Less than 4 GiB of system memory is free"] = "Свободната системна памет е под 4 GiB",
+        ["Sustained load on logical processors"] =
+            "Продължително натоварване на логическите процесори",
+        ["Limited system memory"] = "Ограничена системна памет",
+        ["Other apps are using the CPU or GPU"] = "Други приложения използват CPU или GPU",
+        ["Graphics shares system memory"] = "Графиката споделя системната памет",
+        ["GPU load unavailable"] = "Липсват данни за натоварването на GPU",
+        ["Dedicated video memory headroom unavailable"] = "Липсват данни за свободната видеопамет",
+        ["CPU or RAM reading unavailable"] = "Липсват данни за CPU или RAM",
+        ["Enough headroom for the higher cap"] = "Има достатъчно ресурси за по-високия лимит",
+        ["Sample readings · Local preview"] = "Примерни данни · Локален преглед",
+        ["Sample data"] = "Примерни данни",
+        ["Review load"] = "Преглед на товара",
         ["Live readings"] = "Показания в реално време",
         ["GPU utilization"] = "Натоварване на графичния процесор",
         ["CPU utilization"] = "Натоварване на процесора",

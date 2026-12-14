@@ -34,7 +34,8 @@ internal static partial class Desktop
         string path,
         DateTimeOffset? since,
         bool replace,
-        string incidentText
+        string incidentText,
+        string[] prepared = null
     )
     {
         ValidateExportPath(path);
@@ -57,26 +58,37 @@ internal static partial class Desktop
                     "Изберете предложеното разширение и папка извън програмата."
                 )
             );
-        if (kind is ExportKind.Json or ExportKind.Csv)
-            return DiagnosticsLog.Export(path, kind == ExportKind.Csv, since, replace);
-        if (kind == ExportKind.Incidents)
-        {
-            if (string.IsNullOrWhiteSpace(incidentText))
-                return 0;
-            return SafeSave.Write(
-                path,
-                w =>
-                {
+
+        var snapshot = prepared ?? PrepareRows(kind, since, incidentText);
+        return SafeSave.Write(
+            path,
+            w =>
+            {
+                if (kind == ExportKind.Csv)
+                    w.WriteLine(DiagnosticsLog.CsvHeader);
+                if (kind == ExportKind.Incidents)
                     w.WriteLine(
-                        "KVO STAVA · Last seven days · Local time. Restarts are recorded at boot. These readings cannot establish cause."
+                        "WHAT NOW · Last seven days · Local time. Restarts are recorded at boot. These readings cannot establish cause.\n"
                     );
-                    w.WriteLine();
-                    w.WriteLine(incidentText);
-                    return 1;
-                },
-                replace
-            );
-        }
+                foreach (var line in snapshot)
+                    w.WriteLine(line);
+                return snapshot.Length;
+            },
+            replace
+        );
+    }
+
+    static string[] PrepareRows(
+        ExportKind kind,
+        DateTimeOffset? since,
+        string incidentText,
+        System.Threading.CancellationToken cancellation = default
+    )
+    {
+        if (kind is ExportKind.Json or ExportKind.Csv)
+            return DiagnosticsLog.Snapshot(kind == ExportKind.Csv, since, cancellation);
+        if (kind == ExportKind.Incidents)
+            return string.IsNullOrWhiteSpace(incidentText) ? [] : [incidentText];
         string source = kind switch
         {
             ExportKind.Sessions => Path.Combine(LocalData.Root, "sessions.txt"),
@@ -84,38 +96,51 @@ internal static partial class Desktop
             ExportKind.Activity => history,
             _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         };
-        string[] rows;
+
         try
         {
-            rows = File.ReadAllLines(source);
+            if (new FileInfo(source).Length > 8 * 1024 * 1024)
+                throw new IOException("Unexpected history size.");
+            return File.ReadAllLines(source);
         }
         catch (FileNotFoundException)
         {
-            return 0;
+            return [];
         }
-        return SafeSave.Write(
-            path,
-            w =>
-            {
-                foreach (var line in rows)
-                    w.WriteLine(line);
-                return rows.Length;
-            },
-            replace
-        );
+    }
+
+    static string Coverage(ExportKind kind, string[] rows)
+    {
+        if (rows.Length == 0)
+            return L("No matching records", "Няма подходящи записи");
+        var text = L($"{rows.Length:N0} records", $"{rows.Length:N0} записа");
+        if (kind is not (ExportKind.Csv or ExportKind.Json))
+            return text;
+        static DateTimeOffset Stamp(ExportKind kind, string row)
+        {
+            if (kind == ExportKind.Csv)
+                return DateTimeOffset.Parse(
+                    row[..row.IndexOf(',')],
+                    System.Globalization.CultureInfo.InvariantCulture
+                );
+            using var doc = System.Text.Json.JsonDocument.Parse(row);
+            return doc.RootElement.GetProperty("TimeUtc").GetDateTimeOffset();
+        }
+        return text
+            + $"   ·   {Stamp(kind, rows[0]):yyyy-MM-dd HH:mm} → {Stamp(kind, rows[^1]):yyyy-MM-dd HH:mm} UTC";
     }
 
     static Window CreateExportWindow(ExportKind initial)
     {
         var window = NewDiagnosticsWindow(
             L("Export records", "Експорт на записи"),
-            550,
+            640,
             out var panel
         );
         window.Width = Math.Min(window.MaxWidth, 555);
         window.Resources[typeof(Button)] = dashboard.FindResource(typeof(Button));
         window.Background = Theme.Brush("CanvasBrush");
-        window.Foreground = Brushes.White;
+        window.Foreground = Theme.Brush("TextBrush");
         panel.Margin = new Thickness(24);
         window.Content = null;
         window.Content = new Border { Background = Theme.Brush("CanvasBrush"), Child = panel };
@@ -164,14 +189,26 @@ internal static partial class Desktop
         var format = Pick(
             L("Contents", "Съдържание"),
             [
-                L("System incidents · TXT", "Системни събития · TXT"),
-                L("Sensors · CSV for Excel", "Сензори · CSV за Excel"),
-                L("Sensor readings · JSONL", "Данни от сензори · JSONL"),
-                L("Game sessions · TXT", "Игрови сесии · TXT"),
-                L("Issue history · TXT", "Проблеми · TXT"),
-                L("Activity log · TXT", "Дейност · TXT"),
+                L("System incidents", "Системни събития"),
+                L("Sensor readings", "Данни от сензори"),
+                L("Game sessions", "Игрови сесии"),
+                L("Issue history", "Проблеми"),
+                L("Activity log", "Дейност"),
             ],
-            (int)initial,
+            initial switch
+            {
+                ExportKind.Json => 1,
+                ExportKind.Incidents => 0,
+                ExportKind.Csv => 1,
+                _ => (int)initial - 1,
+            },
+            "Formats"
+        );
+        var formatLabel = form.Children.Count;
+        var encoding = Pick(
+            L("File format", "Формат"),
+            [L("CSV for Excel", "CSV за Excel"), "JSONL"],
+            initial == ExportKind.Json ? 1 : 0,
             "Formats"
         );
         var rangeIndex = form.Children.Count;
@@ -197,6 +234,8 @@ internal static partial class Desktop
                 Child = privacy,
             }
         );
+        var coverage = DiagnosticsText("");
+        form.Children.Add(coverage);
         var status = DiagnosticsText("");
         form.Children.Add(status);
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
@@ -204,7 +243,7 @@ internal static partial class Desktop
         var cancel = DiagnosticsButton(L("Close", "Затвори"), window.Close);
         var save = DiagnosticsButton(L("Save as…", "Запази като…"));
         save.Background = Theme.Brush("Accent");
-        save.Foreground = Brushes.Black;
+        save.Foreground = Theme.Brush("Ink");
         save.IsDefault = true;
         actions.Children.Add(folder);
         actions.Children.Add(cancel);
@@ -212,17 +251,29 @@ internal static partial class Desktop
         bool busySaving = false;
         string saved = null;
         window.Closing += (_, e) => e.Cancel = busySaving;
-        ExportKind Kind() => (ExportKind)format.SelectedIndex;
-        void Describe()
+        ExportKind Kind() =>
+            format.SelectedIndex switch
+            {
+                0 => ExportKind.Incidents,
+                1 => encoding.SelectedIndex == 0 ? ExportKind.Csv : ExportKind.Json,
+                _ => (ExportKind)(format.SelectedIndex + 1),
+            };
+        string[] preview = [];
+        System.Threading.CancellationTokenSource pending = null;
+        window.Closed += (_, _) => pending?.Cancel();
+        async void Describe()
         {
             var kind = Kind();
             bool sensors = kind is ExportKind.Csv or ExportKind.Json;
+            encoding.Visibility = form.Children[formatLabel].Visibility = sensors
+                ? Visibility.Visible
+                : Visibility.Collapsed;
             scope.IsEnabled = sensors;
             scope.Visibility = form.Children[rangeIndex].Visibility = sensors
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             bool personal = kind >= ExportKind.Sessions;
-            privacy.Foreground = personal ? Brushes.Khaki : Theme.Brush("Accent");
+            privacy.Foreground = personal ? Theme.Brush("Advisory") : Theme.Brush("Accent");
             privacy.Text =
                 personal
                     ? L(
@@ -246,7 +297,53 @@ internal static partial class Desktop
                     )
                     : "";
             folder.Visibility = Visibility.Collapsed;
+            pending?.Cancel();
+            pending?.Dispose();
+            pending = new();
+            var token = pending.Token;
+            save.IsEnabled = false;
+            preview = [];
+            coverage.Text = L("Checking available records…", "Проверка на записите…");
+            int minutes = new[] { 15, 60, 1440, 0 }[scope.SelectedIndex];
+            DateTimeOffset? since = minutes == 0 ? null : DateTimeOffset.Now.AddMinutes(-minutes);
+            var incidents =
+                kind == ExportKind.Incidents
+                && page == 6
+                && ButtonNamed("ExportIncidents").IsEnabled
+                    ? Control<TextBlock>("IncidentList").Text
+                    : null;
+            try
+            {
+                string[] Read()
+                {
+                    if (
+                        kind == ExportKind.Incidents
+                        && string.IsNullOrWhiteSpace(incidents)
+                        && !testing
+                    )
+                        incidents = IncidentHistory.Scan();
+                    return PrepareRows(kind, since, incidents, token);
+                }
+                var rows = testing ? Read() : await Task.Run(Read, token);
+                if (token.IsCancellationRequested)
+                    return;
+                preview = rows;
+                coverage.Text = Coverage(kind, rows) + (sensors ? "" : " · TXT");
+                save.IsEnabled = rows.Length > 0;
+            }
+            catch (Exception e)
+            {
+                if (!token.IsCancellationRequested)
+                    coverage.Text =
+                        L(
+                            "Preview unavailable. Reselect the source to retry.",
+                            "Няма преглед. Изберете отново източника."
+                        )
+                        + " "
+                        + e.Message;
+            }
         }
+        encoding.SelectionChanged += (_, _) => Describe();
         format.SelectionChanged += (_, _) => Describe();
         scope.SelectionChanged += (_, _) => Describe();
         Describe();
@@ -268,10 +365,10 @@ internal static partial class Desktop
             var ext = Extension(kind);
             var dialog = new Microsoft.Win32.SaveFileDialog
             {
-                FileName = $"KvoStava-{kind}-{DateTime.Now:yyyyMMdd-HHmmss}{ext}",
+                FileName = $"WhatNow-{kind}-{DateTime.Now:yyyyMMdd-HHmmss}{ext}",
                 DefaultExt = ext,
                 OverwritePrompt = true,
-                Filter = $"KVO STAVA (*{ext})|*{ext}",
+                Filter = $"WHAT NOW (*{ext})|*{ext}",
             };
             try
             {
@@ -279,25 +376,18 @@ internal static partial class Desktop
                     return;
                 string path = dialog.FileName;
                 bool replace = File.Exists(path);
-                int minutes = new[] { 15, 60, 1440, 0 }[scope.SelectedIndex];
-                DateTimeOffset? since =
-                    minutes == 0 ? null : DateTimeOffset.Now.AddMinutes(-minutes);
                 busySaving = true;
-                format.IsEnabled = scope.IsEnabled = save.IsEnabled = cancel.IsEnabled = false;
+                encoding.IsEnabled =
+                    format.IsEnabled =
+                    scope.IsEnabled =
+                    save.IsEnabled =
+                    cancel.IsEnabled =
+                        false;
                 folder.Visibility = Visibility.Collapsed;
                 status.Text = L("Preparing file…", "Подготовка на файла…");
-                string incidents =
-                    kind == ExportKind.Incidents
-                    && page == 6
-                    && ButtonNamed("ExportIncidents").IsEnabled
-                        ? Control<TextBlock>("IncidentList").Text
-                        : null;
                 int count = await Task.Run(() =>
-                {
-                    if (kind == ExportKind.Incidents && string.IsNullOrWhiteSpace(incidents))
-                        incidents = IncidentHistory.Scan();
-                    return SaveExport(kind, path, since, replace, incidents);
-                });
+                    SaveExport(kind, path, null, replace, null, preview)
+                );
                 status.Text =
                     count == 0
                         ? L(
@@ -322,7 +412,7 @@ internal static partial class Desktop
             finally
             {
                 busySaving = false;
-                format.IsEnabled = save.IsEnabled = cancel.IsEnabled = true;
+                encoding.IsEnabled = format.IsEnabled = save.IsEnabled = cancel.IsEnabled = true;
                 scope.IsEnabled = kind is ExportKind.Csv or ExportKind.Json;
             }
         };

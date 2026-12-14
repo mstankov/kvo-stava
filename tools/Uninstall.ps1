@@ -16,7 +16,7 @@ $originalDirectory = [IO.Directory]::GetCurrentDirectory()
 $mutex = Enter-KvoInstall $paths
 try {
     if (!(Test-Path -LiteralPath $paths.Install)) {
-        Write-Output 'There is no managed KVO STAVA installation in this profile.'
+        Write-Output 'There is no managed WHAT NOW installation in this profile.'
         return
     }
     Assert-KvoOwnedInstall $paths
@@ -43,7 +43,7 @@ try {
         $removedStartup = $true
     }
     $committed = $true
-    Write-Output "Removed KVO STAVA. Local settings and recovery data remain at $($paths.Data)."
+    Write-Output "Removed WHAT NOW. Local settings and recovery data remain at $($paths.Data)."
 } catch {
     $failure = $_
     try {

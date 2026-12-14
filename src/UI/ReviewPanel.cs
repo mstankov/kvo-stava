@@ -1,13 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Markup;
-using System.Windows.Media;
 
 namespace KvoStava;
 
@@ -17,7 +15,8 @@ internal sealed class ReviewPanel
     readonly LoadReview load;
     readonly bool preview;
     readonly Action<string> inspect;
-    readonly ReviewProtection protection = new(Path.Combine(LocalData.Root, "AppProtection.json"));
+    readonly ReviewProtection protection = Desktop.AppProtection;
+    readonly Desktop.MeterStrip readings;
     readonly List<Button> closeButtons = [];
     RecoveryAttempt Pending => load.PendingRecovery;
     RecoveryResult displayed;
@@ -29,12 +28,20 @@ internal sealed class ReviewPanel
     T Find<T>(string name)
         where T : class => (T)window.FindName(name);
 
+    void ReportRequested(string name) =>
+        Report(
+            Desktop.L(
+                $"Close requested for {name}. Check the app for a save prompt.",
+                $"Заявено е затваряне на {name}. Проверете за подкана за запис."
+            )
+        );
+
     void Report(string headline, string detail = null)
     {
         Find<Border>("Result").Visibility = Visibility.Visible;
-        Find<TextBlock>("Feedback").Text = headline;
+        Find<TextBlock>("Feedback").Text = ReviewCopy.Text(headline);
         var measurements = Find<TextBlock>("Measurements");
-        measurements.Text = detail;
+        measurements.Text = ReviewCopy.Text(detail);
         measurements.Visibility = detail == null ? Visibility.Collapsed : Visibility.Visible;
     }
 
@@ -50,6 +57,7 @@ internal sealed class ReviewPanel
         this.preview = preview;
         this.inspect = inspect;
         window = LoadWindow("Review.xaml", owner);
+        readings = new Desktop.MeterStrip(Find<UniformGrid>("Stats"), load);
         window.Closed += (_, _) => closed();
         window.PreviewKeyDown += (_, e) =>
         {
@@ -70,7 +78,7 @@ internal sealed class ReviewPanel
         Refresh();
         following = Pending != null;
         if (Pending != null && load.RecoveryOutcome == null)
-            Report("Close requested for " + Pending.Label + ". Check the app for a save prompt.");
+            ReportRequested(Pending.Label);
         Update();
     }
 
@@ -80,7 +88,11 @@ internal sealed class ReviewPanel
         var dialog = (Window)XamlReader.Load(stream);
         Desktop.TranslateDialog(dialog);
         dialog.Owner = owner;
-        dialog.Height = Math.Min(dialog.Height, SystemParameters.WorkArea.Height - 20);
+        var area = SystemParameters.WorkArea;
+        dialog.MinWidth = Math.Min(dialog.MinWidth, area.Width);
+        dialog.MinHeight = Math.Min(dialog.MinHeight, area.Height);
+        dialog.Height = Math.Min(dialog.Height, area.Height);
+        dialog.Width = Math.Min(dialog.Width, area.Width);
         dialog.Icon = owner.Icon;
         dialog.Resources[typeof(Button)] = owner.FindResource(typeof(Button));
         return dialog;
@@ -94,6 +106,10 @@ internal sealed class ReviewPanel
         var dialog = LoadWindow("ReviewProtection.xaml", window);
         var names = (TextBox)dialog.FindName("ProtectedNames");
         var notice = (TextBlock)dialog.FindName("StorageNotice");
+        notice.Text = Desktop.L(
+            "A name protects all processes with that name, even in unrelated projects.",
+            "Името защитава всички едноименни процеси, дори в различни проекти."
+        );
         names.Text = string.Join(
             Environment.NewLine,
             include == null
@@ -101,27 +117,43 @@ internal sealed class ReviewPanel
                 : protection.Names.Append(include).Distinct(StringComparer.OrdinalIgnoreCase)
         );
         if (!protection.Readable)
-            notice.Text = "Protection settings could not be read. Save this list to replace them.";
+            notice.Text = Desktop.L(
+                "Protection settings could not be read. Retry or explicitly replace them.",
+                "Настройките не могат да се прочетат. Пробвайте пак или заменете списъка."
+            );
         ((Button)dialog.FindName("Defaults")).Click += (_, _) =>
             names.Text = protection.DefaultText;
         ((Button)dialog.FindName("Save")).Click += (_, _) =>
         {
+            if (
+                !protection.Readable
+                && MessageBox.Show(
+                    dialog,
+                    Desktop.L(
+                        "This will replace the unreadable list with the names shown. Continue?",
+                        "Това ще замени нечетимия списък с показаните имена. Продължаване?"
+                    ),
+                    dialog.Title,
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning,
+                    MessageBoxResult.No
+                ) != MessageBoxResult.Yes
+            )
+                return;
             string error = protection.Save(names.Text);
             if (error == null)
                 dialog.DialogResult = true;
             else
-                notice.Text = error;
+                notice.Text = ReviewCopy.Text(error);
         };
         dialog.Loaded += (_, _) => names.Focus();
         if (dialog.ShowDialog() == true)
-            Report("App protection saved.");
+            Report(Desktop.L("App protection saved.", "Защитата е записана."));
         Refresh();
     }
 
     void Inspect(string filter)
     {
-        if (Pending == null)
-            window.Close();
         inspect(filter);
     }
 
@@ -144,10 +176,10 @@ internal sealed class ReviewPanel
     static TextBlock Line(string text, int size = 13, bool bold = false) =>
         new()
         {
-            Text = Desktop.Translate(text),
+            Text = ReviewCopy.Text(text),
             FontSize = size,
             FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal,
-            Foreground = bold ? Brushes.White : Brushes.LightSteelBlue,
+            Foreground = Theme.Brush(bold ? "TextBrush" : "Muted"),
             TextWrapping = TextWrapping.Wrap,
         };
 
@@ -160,41 +192,6 @@ internal sealed class ReviewPanel
             Child = content,
         };
 
-    void Stats(DateTime now)
-    {
-        var tiles = Find<UniformGrid>("Stats").Children;
-        tiles.Clear();
-        bool fresh = load.MeterFresh(now);
-        foreach (var resource in load.Resources)
-        {
-            var box = new StackPanel();
-            bool active = fresh && resource.Active;
-            var accent = active ? Brushes.Wheat : Theme.Brush("Accent");
-            box.Children.Add(Line(resource.Name, 12, true));
-            box.Children.Add(Line(fresh ? resource.Reading : "—", 16, true));
-            var bar = new Border
-            {
-                Background = Theme.Brush("ControlFill"),
-                Height = 4,
-                CornerRadius = new CornerRadius(2),
-                Margin = new Thickness(0, 6, 0, 3),
-            };
-            bar.Child = new Border
-            {
-                CornerRadius = new CornerRadius(2),
-                Background = accent,
-                RenderTransform = new ScaleTransform(fresh ? resource.Fraction ?? 0 : 0, 1),
-            };
-            box.Children.Add(bar);
-            var state = Line(fresh ? resource.State : "Sampling", 12);
-            state.Foreground = active ? accent : Brushes.LightSteelBlue;
-            box.Children.Add(state);
-            var card = Card(box);
-            card.Margin = new Thickness(4, 0, 4, 0);
-            tiles.Add(card);
-        }
-    }
-
     bool ListCurrent(DateTime now) =>
         listed == load.Summary
         && load.Fresh(now)
@@ -204,7 +201,7 @@ internal sealed class ReviewPanel
     public void Update()
     {
         var now = DateTime.UtcNow;
-        Stats(now);
+        readings.Paint();
         if (load.RecoveryOutcome is { } result && result != displayed)
         {
             displayed = result;
@@ -221,9 +218,15 @@ internal sealed class ReviewPanel
 
     void MarkStale()
     {
-        Find<TextBlock>("Lead").Text = load.Count == 0 ? "Load changed" : "Sustained high use";
+        Find<TextBlock>("Lead").Text =
+            load.Count == 0
+                ? Desktop.L("Load changed", "Натоварването се промени")
+                : Desktop.L("Sustained high use", "Продължително натоварване");
         var context = Find<TextBlock>("Context");
-        context.Text = "Refresh for current app recommendations and close actions.";
+        context.Text = Desktop.L(
+            "App list out of date. Refresh before requesting a close.",
+            "Списъкът е остарял. Опреснете преди заявка за затваряне."
+        );
         context.Tag = false;
         DisableCloseRequests();
     }
@@ -237,7 +240,7 @@ internal sealed class ReviewPanel
     void Refresh()
     {
         var now = DateTime.UtcNow;
-        Stats(now);
+        readings.Paint();
         protection.Reload();
         var rows = Find<StackPanel>("Candidates");
         closeButtons.Clear();
@@ -260,13 +263,19 @@ internal sealed class ReviewPanel
                     "Опреснете при наличие на нови данни."
                 )
             : !protection.Readable
-                ? "App protection could not be read. Open App protection to restore it."
+                ? Desktop.L(
+                    "App protection could not be read. Open App protection to restore it.",
+                    "Защитата не е прочетена. Отворете настройките за защита."
+                )
             : load.Count == 0
                 ? Desktop.L(
                     "This review looks for high use that lasts at least 15 seconds.",
                     "Показва високо натоварване в продължение на поне 15 секунди."
                 )
-            : $"Background apps at {load.Last.ToLocalTime():HH:mm:ss} · Estimates use up to 30 seconds of app readings";
+            : Desktop.L(
+                $"Background apps at {load.Last.ToLocalTime():HH:mm:ss} · Up to 30 seconds of readings",
+                $"Приложения към {load.Last.ToLocalTime():HH:mm:ss} · Данни за до 30 секунди"
+            );
         if (candidates.Length == 0)
         {
             rows.Children.Add(
@@ -334,7 +343,10 @@ internal sealed class ReviewPanel
                 Margin = new Thickness(0, 4, 0, 0),
                 IsEnabled = !preview,
             };
-            System.Windows.Automation.AutomationProperties.SetName(protect, $"Protect {app.Label}");
+            System.Windows.Automation.AutomationProperties.SetName(
+                protect,
+                Desktop.L($"Protect {app.Label}", $"Защити {app.Label}")
+            );
             protect.Click += (_, _) => EditProtection(app.Name);
             actions.Children.Add(protect);
         }
@@ -342,21 +354,37 @@ internal sealed class ReviewPanel
         panel.Children.Add(actions);
         var body = new StackPanel();
         string state = protectedApp ? Desktop.L("   ·   Protected", "   ·   Защитено") : "";
-        body.Children.Add(Line(app.Summary + state, 15, true));
-        var metrics = Line(
-            item.ObservedLoad(load.Resources)
-                + "   ·   "
-                + LoadReview.Duration(item.Duration)
-                + Desktop.L(" observed", " наблюдение"),
-            12
+        body.Children.Add(Line(app.Summary + state, 17, true));
+        var observed = item.ObservedLoad(load.Resources)
+            .Split("   ·   ", StringSplitOptions.RemoveEmptyEntries);
+        if (observed.Length > 0)
+        {
+            var impact = Line(string.Join("   ·   ", observed.Take(2)), 15, true);
+            impact.Foreground = Theme.Brush("Advisory");
+            impact.Margin = new Thickness(0, 4, 0, 2);
+            body.Children.Add(impact);
+        }
+        body.Children.Add(Line(AppClose.Suggestion(app.Name, item.Usage[1] >= 3), 14));
+        var details = new StackPanel();
+        details.Children.Add(
+            Line(
+                item.ObservedLoad(load.Resources)
+                    + "   ·   "
+                    + LoadReview.Duration(item.Duration)
+                    + Desktop.L(" observed", " наблюдение"),
+                14
+            )
         );
-        metrics.Foreground = protectedApp ? Theme.Brush("Secondary") : Theme.Brush("Accent");
-        metrics.Margin = new Thickness(0, 3, 0, 3);
-        body.Children.Add(metrics);
-        body.Children.Add(Line(AppClose.Suggestion(app.Name, item.Usage[1] >= 3), 12));
-        var benefit = Line(item.Benefit(load.Resources), 12);
-        benefit.Margin = new Thickness(0, 3, 0, 0);
-        body.Children.Add(benefit);
+        details.Children.Add(Line(item.Benefit(load.Resources), 14));
+        body.Children.Add(
+            new Expander
+            {
+                Header = Desktop.L("Usage and estimate", "Използване и прогноза"),
+                Foreground = Theme.Brush("Accent"),
+                Content = details,
+                Margin = new Thickness(0, 6, 0, 0),
+            }
+        );
         if (canCheck && !canClose && !preview)
             body.Children.Add(
                 Line("Review needs one accessible app window to request a close.", 12)
@@ -421,7 +449,7 @@ internal sealed class ReviewPanel
             load.FollowRecovery(new(target, item.App.Label, now, before));
             following = true;
             DisableCloseRequests();
-            Report("Close requested for " + item.App.Label + ". Check the app for a save prompt.");
+            ReportRequested(item.App.Label);
         }
         catch (Exception error)
         {

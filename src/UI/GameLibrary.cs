@@ -90,22 +90,32 @@ internal static partial class Desktop
 
     static string TileReadiness(Title title, Meter meter)
     {
-        if (meter.RamAvailable && meter.Ram < 2)
-            return $"{meter.Ram:0.0} GiB RAM free · low";
         if (meter.Adapter?.Integrated == true)
             return L("Shared graphics memory", "Споделена видеопамет");
-        if (!meter.VramAvailable)
-            return L("VRAM reading unavailable", "Липсват данни за VRAM");
         if (title.Need <= 0)
             return L("VRAM requirement unknown", "Неизвестно изискване за VRAM");
-        if (bulgarian)
-            return $"{meter.Free:0.0} GiB VRAM · {(meter.Free < title.Need ? "ограничена" : "налична")}";
-        string free = $"{meter.Free:0.0} GiB VRAM free";
-        return $"{free} · {(meter.Free < title.Need ? "tight" : "room available")}";
+        if (!meter.VramAvailable)
+            return L($"~{title.Need} GiB needed · Fit unknown", $"~{title.Need} GiB · Няма данни");
+        return meter.Free < title.Need
+            ? L($"~{title.Need} GiB needed · Tight", $"~{title.Need} GiB · Недостиг")
+            : L($"~{title.Need} GiB needed · Fits", $"~{title.Need} GiB · Достатъчно");
     }
 
     static void RefreshGameTiles()
     {
+        Text(
+            "LibraryCapacity",
+            data.Adapter?.Integrated == true ? L("Shared graphics memory", "Споделена видеопамет")
+                : CurrentReading.VramAvailable
+                    ? L(
+                        $"{CurrentReading.Free:0.0} GiB VRAM available · Game requirements are estimates.",
+                        $"Свободни {CurrentReading.Free:0.0} GiB VRAM · Ориентировъчни изисквания."
+                    )
+                : L("Video memory unavailable · Fit unknown", "Липсват данни за видеопаметта")
+        );
+        ButtonNamed("OpenProfile").IsEnabled = selected.Installed && tracked == null;
+        ButtonNamed("AddGame").IsEnabled = ButtonNamed("Rescan").IsEnabled =
+            !scanningGames && !Session.Active && tracked == null;
         bool cooling = FreshCooling()?.Warning != null;
         foreach (var tile in tiles)
         {
@@ -122,11 +132,17 @@ internal static partial class Desktop
                 ? L("Launcher only", "Само стартер")
                 : $"{Translate(Policy.Name(preferences.Intent))} · {cap} FPS";
             tile.Profile.Foreground = launchOnly ? Brushes.Wheat : Theme.Brush("Accent");
-            tile.Readiness.Text = cooling ? "Check cooling" : TileReadiness(title, data);
-            tile.Button.IsEnabled = tracked == null;
+            tile.Readiness.Text = cooling
+                ? L("Check cooling", "Проверете охлаждането")
+                : TileReadiness(title, CurrentReading);
+            tile.Readiness.Foreground =
+                cooling || (CurrentReading.VramAvailable && CurrentReading.Free < title.Need)
+                    ? Theme.Brush("Advisory")
+                    : Theme.Brush("Muted");
+            tile.Button.IsEnabled = tracked == null && !scanningGames;
             tile.Button.Background =
                 title == selected ? Theme.Brush("SelectedFill") : Theme.Brush("Surface");
-            tile.Button.ToolTip = $"{title.Name} · {GameRequirement(title, data)}";
+            tile.Button.ToolTip = $"{title.Name} · {GameRequirement(title, CurrentReading)}";
             string label = $"{title.Name}. {tile.Profile.Text}. {tile.Readiness.Text}.";
             if (System.Windows.Automation.AutomationProperties.GetName(tile.Button) != label)
                 System.Windows.Automation.AutomationProperties.SetName(tile.Button, label);
@@ -196,7 +212,7 @@ internal static partial class Desktop
                 new TextBlock
                 {
                     Text = t.Name,
-                    FontSize = 15,
+                    FontSize = 16,
                     FontWeight = FontWeights.SemiBold,
                     Margin = new Thickness(1, 103, 34, 0),
                     TextTrimming = TextTrimming.CharacterEllipsis,
@@ -205,12 +221,12 @@ internal static partial class Desktop
             var profile = new TextBlock
             {
                 FontSize = 13,
-                Margin = new Thickness(1, 124, 0, 0),
+                Margin = new Thickness(1, 126, 0, 0),
                 TextTrimming = TextTrimming.CharacterEllipsis,
             };
             var readiness = new TextBlock
             {
-                FontSize = 12,
+                FontSize = 13,
                 Foreground = Theme.Brush("Secondary"),
                 Margin = new Thickness(1, 145, 0, 0),
                 TextTrimming = TextTrimming.CharacterEllipsis,
@@ -221,8 +237,11 @@ internal static partial class Desktop
                 inner.Children.Add(
                     new TextBlock
                     {
-                        Text = $"{reading.Fps:0} sampled FPS · {reading.Time.ToLocalTime():MMM d}",
-                        FontSize = 12,
+                        Text = L(
+                            $"{reading.Fps:0} sampled FPS · {reading.Time.ToLocalTime():MMM d}",
+                            $"{reading.Fps:0} измерени FPS · {reading.Time.ToLocalTime():d MMM}"
+                        ),
+                        FontSize = 13,
                         Foreground = Theme.Brush("Secondary"),
                         Margin = new Thickness(1, 163, 0, 0),
                         TextTrimming = TextTrimming.CharacterEllipsis,
@@ -251,7 +270,9 @@ internal static partial class Desktop
                 Content = fav ? "★" : "☆",
                 FontSize = 18,
                 Foreground = Brushes.Wheat,
-                ToolTip = fav ? "Remove from favorites" : "Add to favorites",
+                ToolTip = fav
+                    ? L("Remove from favorites", "Премахни от любими")
+                    : L("Add to favorites", "Добави в любими"),
                 Width = 36,
                 Height = 36,
                 VerticalAlignment = VerticalAlignment.Bottom,
@@ -265,7 +286,18 @@ internal static partial class Desktop
                         favorites.Remove(t.ID);
                     else
                         favorites.Add(t.ID);
-                    SaveUI();
+                    try
+                    {
+                        SaveUI();
+                    }
+                    catch
+                    {
+                        if (fav)
+                            favorites.Add(t.ID);
+                        else
+                            favorites.Remove(t.ID);
+                        throw;
+                    }
                     Library();
                 });
             tiles.Add(new(t, pick, profile, readiness));
@@ -278,21 +310,31 @@ internal static partial class Desktop
             panel.Children.Add(box);
         }
         RefreshGameTiles();
+        var count = Title.All.Count(t => t.Installed);
         Text(
             "Detected",
-            Title.All.Count(t => t.Installed) + " installed · Steam, Epic and known launchers"
+            L(
+                $"{count} installed · Steam, Epic and known launchers",
+                $"Инсталирани: {count} · Steam, Epic и други"
+            )
         );
         Text(
             "Results",
-            panel.Children.Count == 0
-                ? (
-                    !Title.All.Any(t => t.Installed)
-                        ? "No games found. Use Add game to choose a local executable."
-                        : "No matches. Clear filters or try another name."
+            scanningGames ? L("Scanning local libraries…", "Сканиране на локалните библиотеки…")
+                : panel.Children.Count == 0
+                    ? count == 0
+                            ? L(
+                                "No games found. Use Add game to choose a local executable.",
+                                "Няма открити игри. Добавете игра от компютъра си."
+                            )
+                        : L(
+                            "No matches. Clear filters or try another name.",
+                            "Няма съвпадения. Изчистете филтрите или опитайте с друго име."
+                        )
+                : L(
+                    $"{panel.Children.Count} shown · Choose a game to review its profile.",
+                    $"Показани: {panel.Children.Count} · Изберете игра, за да видите профила ѝ."
                 )
-                : panel.Children.Count
-                    + (panel.Children.Count == 1 ? " game" : " games")
-                    + "   ·   Type to search, then choose a game to see launch options."
         );
     }
 }

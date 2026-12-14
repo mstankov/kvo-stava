@@ -1,4 +1,4 @@
-# KVO STAVA 1.0 delivery plan
+# WHAT NOW 1.0 delivery plan
 
 ## Goal
 

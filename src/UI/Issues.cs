@@ -37,10 +37,10 @@ internal static partial class Desktop
     static Brush IssueBrush(int level) =>
         level switch
         {
-            4 => Brushes.LightCoral,
-            3 => Brushes.SandyBrown,
-            2 => Brushes.Khaki,
-            1 => Brushes.LightSkyBlue,
+            4 => Theme.Brush("Critical"),
+            3 => Theme.Brush("Advisory"),
+            2 => Theme.Brush("Advisory"),
+            1 => Theme.Brush("Ram"),
             _ => Theme.Brush("Accent"),
         };
 

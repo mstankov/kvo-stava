@@ -112,6 +112,7 @@ internal static partial class Desktop
 
     static void RenderScreens()
     {
+        displayRevision++;
         var host = Control<StackPanel>("DisplayRows");
         host.Children.Clear();
         sliders.Clear();
@@ -122,15 +123,20 @@ internal static partial class Desktop
         foreach (var screen in screens)
         {
             var profile = brightness.Find(screen);
-            var row = new DockPanel { Tag = screen.device, Margin = new Thickness(0, 6, 0, 4) };
+            var row = new DockPanel
+            {
+                Tag = (screen.Identity, screen.HDR),
+                Margin = new Thickness(0, 6, 0, 4),
+            };
             var toggle = new Button
             {
                 Content =
-                    !screen.CanManage ? "Read only"
-                    : profile?.Enabled == true ? "Stop managing"
-                    : "Set up",
-                IsEnabled = screen.CanManage,
-                Background = System.Windows.Media.Brushes.Transparent,
+                    !screen.CanManage ? L("Read only", "Само четене")
+                    : profile?.Enabled == true ? L("Stop managing", "Спри управление")
+                    : L("Set up", "Настройване"),
+                IsEnabled =
+                    screen.CanManage && screens.Count(x => x.Identity == screen.Identity) == 1,
+                Background = Theme.Brush("ControlFill"),
                 Foreground = Theme.Brush("Accent"),
                 FontSize = 13,
                 Width = 142,
@@ -152,6 +158,24 @@ internal static partial class Desktop
                 {
                     if (PeriodDirty() && !ResolveEdits())
                         return;
+                    var matching = DisplayInventory
+                        .Connected()
+                        .Where(x => x.Identity == screen.Identity)
+                        .ToArray();
+                    if (
+                        matching.Length != 1
+                        || !matching[0].CanManage
+                        || matching[0].HDR != screen.HDR
+                    )
+                    {
+                        Notify(
+                            L(
+                                "Display changed. Refresh before editing.",
+                                "Екранът е променен. Опреснете преди редактиране."
+                            )
+                        );
+                        return;
+                    }
                     if (profile?.Enabled == true)
                     {
                         profile.Enabled = false;
@@ -166,7 +190,7 @@ internal static partial class Desktop
                         }
                     }
                     else
-                        brightness.Probe(screen);
+                        brightness.Probe(matching[0]);
                     lastMinute = -1;
                     RenderScreens();
                     Refresh();
@@ -201,6 +225,17 @@ internal static partial class Desktop
                         ? "Unsaved · Save this period to apply"
                         : "Saved target for this period";
             }
+            System.Windows.Automation.AutomationProperties.SetName(
+                slider,
+                screen.model
+                    + " · "
+                    + Translate(Row(slot)[1])
+                    + (
+                        profile.Hdr
+                            ? L(" · SDR white, nits", " · Бяло за SDR, нита")
+                            : L(" · Brightness, percent", " · Яркост, проценти")
+                    )
+            );
             slider.ValueChanged += (s, e) => Update();
             Update();
             sliders[profile] = slider;
@@ -277,7 +312,7 @@ internal static partial class Desktop
             else if (k.GetValue(valueName) == null)
                 k.SetValue(valueName, command);
             else
-                throw new Exception("Another KVO STAVA installation is registered.");
+                throw new Exception("Another WHAT NOW installation is registered.");
         }
     }
 }

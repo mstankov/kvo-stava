@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -29,8 +28,6 @@ internal static partial class Desktop
     static DateTime saveAt = DateTime.MaxValue;
     static volatile bool rehome;
     static (string Key, int Severity, int Count) lastWidgetIssue;
-    static Queue<int> cpus = new Queue<int>(),
-        gpus = new Queue<int>();
 
     static T WidgetControl<T>(string id)
         where T : class
@@ -60,81 +57,65 @@ internal static partial class Desktop
 
     static bool Compact => WidgetView != WidgetPresentation.Expanded;
 
-    static void RecordChart()
-    {
-        chartTimes.Enqueue(DateTime.Now);
-        if (chartTimes.Count > 31)
-            chartTimes.Dequeue();
-        if (data.CpuAvailable)
-            cpus.Enqueue(data.CPU);
-        else
-            cpus.Clear();
-        if (data.Valid)
-            gpus.Enqueue(data.GPU);
-        else
-            gpus.Clear();
-        if (cpus.Count > 31)
-            cpus.Dequeue();
-        if (gpus.Count > 31)
-            gpus.Dequeue();
-    }
+    static readonly string[] metricTextIds =
+    [
+        "WG",
+        "WC",
+        "WM",
+        "WR",
+        "WB",
+        "WD",
+        "WN",
+        "WT",
+        "WPowerW",
+        "WFanRpm",
+    ];
 
     static void WidgetReading(string id, int index, string value, string description)
     {
         var text = WidgetControl<TextBlock>(id);
-        text.Text = value;
+        if (index is 2 or 3 && value.EndsWith(" GiB", StringComparison.Ordinal))
+        {
+            if (
+                text.Inlines.FirstInline is System.Windows.Documents.Run digits
+                && text.Inlines.Count == 2
+            )
+                digits.Text = value[..^4];
+            else
+            {
+                text.Inlines.Clear();
+                text.Inlines.Add(new System.Windows.Documents.Run(value[..^4]));
+                var unit = new System.Windows.Documents.Run(" GiB")
+                {
+                    FontSize = 13,
+                    FontWeight = FontWeights.Normal,
+                };
+                unit.SetResourceReference(
+                    System.Windows.Documents.TextElement.ForegroundProperty,
+                    "Muted"
+                );
+                text.Inlines.Add(unit);
+            }
+        }
+        else
+            text.Text = value;
         AutomationProperties.SetName(text, description);
-        WidgetControl<Border>("Metric" + index).ToolTip = description;
+        var metric = WidgetControl<Border>("Metric" + index);
+        metric.ToolTip = description;
+        AutomationProperties.SetName(metric, description);
     }
 
     static void PaintWidget()
     {
+        refreshWidgetPreview?.Invoke();
         if (widget == null || !widget.IsVisible)
             return;
-        UpdateLevel(0, data.Valid ? data.GPU / 100d : -1);
-        UpdateLevel(1, data.CpuAvailable ? data.CPU / 100d : -1);
-        UpdateLevel(2, data.VramAvailable ? data.Free / data.Capacity : -1);
-        UpdateLevel(3, data.RamAvailable ? data.Ram / data.TotalRam : -1);
-        if (WidgetView != WidgetPresentation.Thin && WidgetMetricsHaveDials)
-            PaintDials(smallDials);
-        WidgetReading(
-            "WG",
-            0,
-            data.Valid ? data.GPU + "%" : "—",
-            data.Valid
-                ? L($"GPU {data.GPU}% in use", $"Натоварване на GPU {data.GPU}%")
-                : L("GPU utilization unavailable", "Няма данни за натоварването на GPU")
-        );
-        WidgetReading(
-            "WC",
-            1,
-            data.CpuAvailable ? data.CPU + "%" : "—",
-            data.CpuAvailable
-                ? L($"CPU {data.CPU}% in use", $"Натоварване на CPU {data.CPU}%")
-                : L("CPU utilization unavailable", "Няма данни за натоварването на CPU")
-        );
-        WidgetReading(
-            "WM",
-            2,
-            data.VramAvailable ? $"{data.Free:0.0} GiB" : "—",
-            data.VramAvailable
-                ? L(
-                    $"{data.Free:0.0} of {data.Capacity:0.0} GiB dedicated VRAM free",
-                    $"{data.Free:0.0} от {data.Capacity:0.0} GiB свободна видеопамет"
-                )
-                : L("Dedicated VRAM unavailable", "Няма данни за собствената видеопамет")
-        );
-        WidgetReading(
-            "WR",
-            3,
-            data.TotalRam > 0 ? $"{data.Ram:0.0} GiB" : "—",
-            data.TotalRam > 0
-                ? L(
-                    $"{data.Ram:0.0} of {data.TotalRam:0.0} GiB RAM available",
-                    $"{data.Ram:0.0} от {data.TotalRam:0.0} GiB налична RAM"
-                )
-                : L("System memory unavailable", "Няма данни за системната памет")
-        );
+        for (int i = 0; i < 4; i++)
+        {
+            var reading = ReadMeter(i);
+            UpdateLevel(i, reading.Fraction);
+            WidgetReading(metricTextIds[i], i, reading.ValueText, reading.Description);
+        }
         PaintOptionalWidgetReadings();
 
         var issue = ActiveIssue();
@@ -146,12 +127,11 @@ internal static partial class Desktop
             WidgetButton("WidgetReview"),
             L("Review resource usage", "Преглед на натоварването")
         );
-        if (bulgarian)
-        {
-            SetWidgetButtonLabel("ThermalAction", L("Cooling details", "Данни за охлаждането"));
-            WidgetButton("WidgetReview").ToolTip =
-                "Преглед на натоварването на процесора, видеокартата и паметта";
-        }
+        SetWidgetButtonLabel("ThermalAction", L("Cooling details", "Данни за охлаждането"));
+        WidgetButton("WidgetReview").ToolTip = L(
+            "Review CPU, GPU and memory use",
+            "Преглед на натоварването на процесора, видеокартата и паметта"
+        );
         WidgetButton("ThermalAction").Visibility =
             issue.Severity < 2
             && WidgetControl<TextBlock>("ThermalBadge").Visibility != Visibility.Visible
@@ -171,6 +151,10 @@ internal static partial class Desktop
                 or PlayState.Closing
                 or PlayState.Recovery;
         bool work = !playing && !session && layout != 1;
+        bool gameFocus =
+            playing
+            && !Compact
+            && WidgetControl<Border>("ContextCard").Visibility == Visibility.Visible;
         var apps = data.Detail.Processes;
         string activeApps =
             !bulgarian || apps.Background.Length > 0 ? apps.Summary(2)
@@ -178,12 +162,26 @@ internal static partial class Desktop
             : "Слабо фоново натоварване";
         string workState =
             session ? WidgetStateAction(state, title)
-            : playing && Compact ? title.Name
+            : playing && Compact
+                ? (
+                    state == PlayState.External
+                        ? L("Monitoring · ", "Наблюдение · ")
+                        : L("Playing · ", "В игра · ")
+                ) + title.Name
             : state == PlayState.Playing ? L("Smart Launch active", "Умно стартиране е активно")
-            : state == PlayState.External ? L("Game in progress", "Играта е активна")
+            : state == PlayState.External ? L("Monitoring only", "Само наблюдение")
             : layout == 1 && title.Installed ? title.Name
             : layout == 1 ? L("No game selected", "Няма избрана игра")
+            : !Compact && WidgetControl<Border>("MonitorPanel").IsVisible
+                ? L("Top apps", "Водещи приложения")
             : activeApps;
+        Write(
+            "WidgetBrand",
+            gameFocus && issue.Severity == 0 ? title.Name
+                : (session || playing) && WidgetView == WidgetPresentation.Thin ? ""
+                : work && !Compact ? L("Work", "Работа")
+                : L("System usage", "Натоварване")
+        );
         Write("Work", workState);
         var details = WidgetSessionDetails(state);
         WidgetControl<TextBlock>("Work").ToolTip = details.Length > 0 ? details : workState;
@@ -194,19 +192,47 @@ internal static partial class Desktop
                     ? L($"Battery {percent}%", $"Батерия {percent}%")
                 : ""
         );
+        WidgetControl<TextBlock>("ThinStatus").HorizontalAlignment =
+            session || playing ? HorizontalAlignment.Left : HorizontalAlignment.Right;
         WidgetControl<TextBlock>("ThinStatus").ToolTip = details.Length > 0 ? details : null;
 
         PaintWidgetContext(state, title, playing, session, work);
+        PaintWidgetFrames(state, gameFocus, issue.Severity > 0);
         if (WidgetControl<Border>("MonitorPanel").IsVisible)
         {
             LayoutRanks(state, work);
             LocalizeWidgetRankTabs();
+            // Avoid an unreadable graph when there is only room for process rows.
+            if (
+                widgetRanks.Index != 3
+                && WidgetControl<Border>("Chart").Visibility == Visibility.Visible
+            )
+            {
+                var ranks = WidgetControl<ContentControl>("WidgetRanks");
+                double minimum = WidgetMinimumFor(
+                    WidgetView,
+                    WidgetControl<Grid>("Readings").Children.Count,
+                    widget.Width,
+                    largeWidgetText
+                );
+                if (
+                    widget.Height < minimum + 55
+                    && WidgetControl<System.Windows.Controls.Primitives.UniformGrid>(
+                        "FrameStats"
+                    ).Visibility == Visibility.Visible
+                )
+                {
+                    WidgetVisible("Chart", false);
+                    Grid.SetRow(ranks, 2);
+                    ranks.Height = double.NaN;
+                }
+            }
             if (WidgetControl<Border>("Chart").IsVisible)
             {
                 Graph();
             }
         }
-        widget.Opacity = opacity / 100.0;
+        ApplyWidgetOpacity();
     }
 
     static readonly Brush[] widgetIssueFills =
@@ -243,6 +269,8 @@ internal static partial class Desktop
         string label = WidgetIssueLabel(issue);
         string detail = WidgetIssueDetail(issue);
         string heading = L(issue.Title, label);
+        if (issue.Key == "cooling" && FreshCooling()?.Current?.Celsius is int temperature)
+            label += $" · {temperature} °C";
         Write("IssueShort", label);
         Write("IssueCount", others);
         Write("IssueGlyph", issue.Severity >= 2 ? "⚠" : "ⓘ");
@@ -308,12 +336,12 @@ internal static partial class Desktop
             )
                 + " · "
                 + Limit(title, tier)
-                + L(" FPS ceiling", " FPS горна граница"),
+                + L(" FPS proposed cap", " FPS предложен лимит"),
         };
 
         string reason =
             overrideMode < 0
-                ? L(data.Reason(title), "Избрано според текущото натоварване.")
+                ? LocalReason(title)
                 : L("Manual mode for the next launch", "Ръчен режим за следващото стартиране");
         if (cfg.Eco)
             reason = L("Energy saver enabled", "Енергоспестяващият режим е включен");
@@ -339,10 +367,13 @@ internal static partial class Desktop
             : work ? WidgetWorkDetail()
             : title.Installed ? reason
             : L("Add a game in the dashboard.", "Добави игра от таблото.");
-        if (state == PlayState.Playing && advice != "" && owner == tracked && !bulgarian)
-            prediction += " · " + WidgetFrameDetail();
 
-        Write("PlayingTitle", work ? L("System activity", "Системна активност") : title.Name);
+        Write(
+            "PlayingTitle",
+            work ? L("System activity", "Системна активност")
+                : !playing && !session ? L("Next launch", "Следващо стартиране")
+                : title.Name
+        );
         Write("Predict", prediction);
         Write("WNote", note);
         foreach (var id in new[] { "PlayingTitle", "Predict", "WNote" })
@@ -354,14 +385,32 @@ internal static partial class Desktop
         var overview = WidgetButton("OpenOverview");
         overview.Content = work ? L("Monitor", "Мониторинг") : L("Games", "Игри");
         overview.Tag = work ? 7 : 4;
-        WidgetVisible("OpenOverview", playing || work);
+        WidgetVisible("OpenOverview", playing || work || session);
+        if (session)
+        {
+            overview.Content = L("History", "История");
+            overview.Tag = 2;
+        }
         WidgetVisible(
             "PlayingHeader",
             !session || !string.IsNullOrWhiteSpace(WidgetSessionDetails(state))
         );
-        WidgetVisible("PlayActions", !playing && !work && state is not PlayState.Recovery);
+        WidgetVisible("PlayActions", !playing && !work && !session);
         WidgetVisible("Go", !playing && !work);
         WidgetVisible("WNote", !string.IsNullOrWhiteSpace(note));
+        if (!Compact && work && WidgetControl<Border>("MonitorPanel").IsVisible)
+        {
+            var protectedWork = data.Detail.Processes.Background.FirstOrDefault(app =>
+                IsProtected(app.Name)
+            );
+            Write(
+                "WNote",
+                protectedWork == null
+                    ? note
+                    : L($"{protectedWork.Label} is protected", $"{protectedWork.Label} е защитено")
+            );
+            WidgetControl<TextBlock>("WNote").ToolTip = WidgetControl<TextBlock>("WNote").Text;
+        }
     }
 
     static string WidgetWorkDetail()
@@ -507,6 +556,7 @@ internal static partial class Desktop
                     )
                 );
             }
+        RestoreWidgetSizing();
         Wire("Widget", () =>
         {
             Unlock();
@@ -568,6 +618,11 @@ internal static partial class Desktop
         });
         On("Cancel", DismissWidgetPicker);
         BindWidgetMenu();
+        WidgetButton("WidgetMenu").Click += (_, _) =>
+        {
+            var menu = WidgetButton("WidgetMenu").ContextMenu;
+            menu.IsOpen = !menu.IsOpen;
+        };
         On("Go", () =>
         {
             try
@@ -597,7 +652,30 @@ internal static partial class Desktop
         };
         widget.PreviewKeyDown += (s, e) =>
         {
-            if (e.Key == Key.Escape && WidgetControl<Border>("WPicker").IsVisible)
+            if (
+                Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift)
+                && e.Key is Key.Left or Key.Right or Key.Up or Key.Down
+            )
+            {
+                ResizeWidget(
+                    e.Key == Key.Left ? -16
+                        : e.Key == Key.Right ? 16
+                        : 0,
+                    e.Key == Key.Up ? -16
+                        : e.Key == Key.Down ? 16
+                        : 0
+                );
+                FinishWidgetResize();
+                e.Handled = true;
+            }
+            else if (
+                e.Key == Key.Escape
+                && widgetHistory?.Pinned == true
+                && WidgetControl<Grid>("ChartSurface").IsVisible
+                && !WidgetControl<Border>("WPicker").IsVisible
+            )
+                e.Handled = widgetHistory.Move(Key.Escape);
+            else if (e.Key == Key.Escape && WidgetControl<Border>("WPicker").IsVisible)
             {
                 DismissWidgetPicker();
                 e.Handled = true;
@@ -628,31 +706,13 @@ internal static partial class Desktop
                 else if (e.LeftButton == MouseButtonState.Pressed)
                 {
                     widget.DragMove();
+                    ClampWidgetToScreen();
                     Remember(true);
                 }
             });
         var grip = WidgetControl<Thumb>("Grip");
-        grip.DragDelta += (s, e) =>
-        {
-            var handle = new WindowInteropHelper(widget).Handle;
-            var area = Forms.Screen.FromHandle(handle).WorkingArea;
-            var dpi = VisualTreeHelper.GetDpi(widget);
-            widget.Width = Clamp(
-                widget.Width + e.HorizontalChange,
-                widget.MinWidth,
-                Math.Min(widget.MaxWidth, area.Width / dpi.DpiScaleX)
-            );
-            widget.Height = Clamp(
-                widget.Height + e.VerticalChange,
-                widget.MinHeight,
-                Math.Min(widget.MaxHeight, area.Height / dpi.DpiScaleY)
-            );
-        };
-        grip.DragCompleted += (s, e) =>
-        {
-            FitWidgetContentHeight(WidgetView);
-            Later();
-        };
+        grip.DragDelta += (_, e) => ResizeWidget(e.HorizontalChange, e.VerticalChange);
+        grip.DragCompleted += (_, _) => FinishWidgetResize();
         widget.SizeChanged += (s, e) =>
         {
             LayoutHud();

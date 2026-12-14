@@ -96,7 +96,7 @@ internal sealed class Workload
         result.Commit = CommitReading.Read();
         previousCounters = counters;
         counters = next;
-        result.Processes = ProcessSnapshot.Create(names, load, gpu, vram, ram, games);
+        result.Processes = ProcessSnapshot.Create(names, load, gpu, vram, ram, games, times);
         var groups = result.Processes.Groups;
         result.Top =
         [

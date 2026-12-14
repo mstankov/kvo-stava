@@ -19,7 +19,7 @@ if ($Sign) {
 }
 Set-Location (Join-Path $PSScriptRoot '..')
 $destination = Join-Path $PWD ('artifacts/' + [guid]::NewGuid().ToString('N'))
-$publish = Join-Path $destination 'KvoStava'
+$publish = Join-Path $destination 'WhatNow'
 dotnet publish src -c Release -r win-x64 --self-contained true -o $publish -p:DebugType=None -p:DebugSymbols=false
 $assets = Get-Content 'src/obj/project.assets.json' -Raw | ConvertFrom-Json -AsHashtable
 foreach ($component in 'Microsoft.NETCore.App.Runtime.win-x64','Microsoft.WindowsDesktop.App.Runtime.win-x64') {
@@ -42,10 +42,10 @@ foreach ($item in Get-ChildItem $publish -File -Recurse) {
     }
 }
 if ($Sign) {
-    & (Join-Path $PSScriptRoot 'sign.ps1') -Executable (Join-Path $publish 'KvoStava.exe') @signing
+    & (Join-Path $PSScriptRoot 'sign.ps1') -Executable (Join-Path $publish 'WhatNow.exe') @signing
 }
-$archive = Join-Path $destination 'KvoStava-win-x64.zip'
+$archive = Join-Path $destination 'WhatNow-win-x64.zip'
 [IO.Compression.ZipFile]::CreateFromDirectory($publish, $archive, [IO.Compression.CompressionLevel]::Optimal, $true)
 $hash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
-"$hash  KvoStava-win-x64.zip" | Set-Content "$archive.sha256" -Encoding ascii
+"$hash  WhatNow-win-x64.zip" | Set-Content "$archive.sha256" -Encoding ascii
 Write-Output $archive

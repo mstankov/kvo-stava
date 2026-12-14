@@ -30,7 +30,10 @@ internal static partial class Desktop
             return;
         button.IsEnabled = false;
         ButtonNamed("ExportIncidents").IsEnabled = false;
-        Text("IncidentList", "Checking the last seven days…");
+        Text(
+            "IncidentList",
+            L("Checking the last seven days…", "Проверка за последните седем дни…")
+        );
         try
         {
             var output = await Task.Run(() => IncidentHistory.Scan());
@@ -39,7 +42,13 @@ internal static partial class Desktop
         }
         catch (Exception e)
         {
-            Text("IncidentList", "System log unavailable. Refresh to retry.");
+            Text(
+                "IncidentList",
+                L(
+                    "System log unavailable. Refresh to retry.",
+                    "Системният дневник е недостъпен. Опреснете за нов опит."
+                )
+            );
             System.Diagnostics.Trace.WriteLine(e);
         }
         finally

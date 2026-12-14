@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 
 namespace KvoStava;
@@ -27,6 +28,18 @@ internal static partial class Desktop
         PresentMon.Enabled ? "PresentMon"
         : File.Exists(Timing.Client) ? "FrameView"
         : null;
+
+    static string SamplingLabel(Policy policy) =>
+        !policy.Measure ? L("Frame sampling off", "Измерването на кадрите е изключено")
+        : FrameSource == null
+            ? L(
+                "Frame sampling unavailable · Connect a provider in Settings.",
+                "Измерването на кадрите не е налично · Свържете източник в настройките."
+            )
+        : L(
+            $"Frame sampling · {FrameSource} · Comparison requires matching primary-display sessions.",
+            $"Измерване на кадрите · {FrameSource} · Сравнението изисква сходни сесии на основния екран."
+        );
 
     static FrameEvidence Learned(Title title, Policy policy, int tier)
     {
@@ -112,20 +125,26 @@ internal static partial class Desktop
         ButtonNamed("SavePerf").Content = ProfileDirty() ? "Save changes" : "Save preferences";
         Text("PerfName", t.Installed ? t.Name : "Select a game in Games");
         Text("Temp", GpuDetails(data));
-        ButtonNamed("Vanilla").ToolTip =
-            "Launch without changing frame limits or saving temporary game settings.";
+        Text(
+            "ProviderInfo",
+            LauncherOnly(t) ? L("Monitoring only", "Само наблюдение") : SamplingLabel(cfg)
+        );
+        ButtonNamed("Vanilla").ToolTip = L(
+            "Launch without changing frame limits or saving temporary game settings.",
+            "Старт без промяна на ограниченията за кадри или запазване на временни настройки."
+        );
         Text(
             "Core",
             "CPU "
                 + (data.CpuAvailable ? data.CPU + "%" : "—")
-                + "   ·   Busiest thread "
+                + L("   ·   Busiest thread ", "   ·   Най-заета нишка ")
                 + (d.Peak < 0 ? "—" : d.Peak + "%")
                 + "   ·   GPU "
                 + (data.Valid ? data.GPU + "%" : "—")
         );
         Text(
             "Creative",
-            "Background peaks   "
+            L("Background peaks   ", "Пикове на фоновото натоварване   ")
                 + d.BackgroundCPU
                 + "% CPU   /   "
                 + (d.BackgroundGPU < 0 ? "—" : d.BackgroundGPU + "%")
@@ -143,10 +162,20 @@ internal static partial class Desktop
                             ? "Unreliable sample · gaps in frame timing"
                             : frameLine
                     )
-                : dirty ? $"Unsaved · {Policy.Name(cfg.Intent)} · {cap} FPS launch cap"
+                : dirty
+                    ? L(
+                        $"Unsaved · {Policy.Name(cfg.Intent)} · {cap} FPS launch cap",
+                        $"Незапазено · {Translate(Policy.Name(cfg.Intent))} · Лимит {cap} FPS"
+                    )
                 : evidence != null && cap < cfg.Cap(t, tier, 0)
-                    ? $"{cap} FPS suggested cap · {evidence.Sessions} {FrameSource} sessions · {evidence.Latest.ToLocalTime():MMM d}"
-                : $"{Policy.Name(cfg.Intent)} · {cap} FPS launch cap"
+                    ? L(
+                        $"{cap} FPS suggested cap · {evidence.Sessions} {FrameSource} sessions · {evidence.Latest.ToLocalTime():MMM d}",
+                        $"Предложен лимит {cap} FPS · {evidence.Sessions} сесии с {FrameSource} · {evidence.Latest.ToLocalTime():d MMM}"
+                    )
+                : L(
+                    $"{Policy.Name(cfg.Intent)} · {cap} FPS launch cap",
+                    $"{Translate(Policy.Name(cfg.Intent))} · Лимит {cap} FPS"
+                )
         );
         Text(
             "Advice",
@@ -156,10 +185,12 @@ internal static partial class Desktop
                             ? "Sampling needs focused play. Settings restore after exit."
                             : advice
                     )
-                : LauncherOnly(t) ? "Open this title in its launcher. " + GameRequirement(t, data)
-                : cfg.IntentAdvice
+                : LauncherOnly(t)
+                    ? L("Open this title in its launcher. ", "Отворете играта от нейния стартер. ")
+                        + GameRequirement(t, CurrentReading)
+                : Translate(cfg.IntentAdvice)
                     + " "
-                    + GameRequirement(t, data)
+                    + GameRequirement(t, CurrentReading)
                     + LearningAdvice(t, cfg, evidence)
         );
         bool free = t.Installed && tracked == null && !Session.Active;
@@ -174,18 +205,6 @@ internal static partial class Desktop
         }
         if (owner == t && CurrentState != PlayState.Playing)
             Text("Timing", SessionMessage(CurrentState));
-        if (
-            t.Installed
-            && !LauncherOnly(t)
-            && owner == null
-            && cfg.Measure
-            && !File.Exists(Timing.Client)
-            && !PresentMon.Enabled
-        )
-            Text(
-                "Advice",
-                "No sampling tool detected. Connect PresentMon in Settings for FPS samples."
-            );
         ButtonNamed("Vanilla").IsEnabled = t.Installed && free && running == null;
         ButtonNamed("QueueShot").IsEnabled =
             (PresentMon.Enabled || File.Exists(Timing.Client))
@@ -230,8 +249,19 @@ internal static partial class Desktop
         )
         {
             var button = ButtonNamed(name);
-            button.Content = Policy.Name(intent);
-            button.ToolTip = new Policy(t) { Intent = intent }.IntentAdvice;
+            button.Content = Translate(Policy.Name(intent));
+            button.ToolTip = Translate(new Policy(t) { Intent = intent }.IntentAdvice);
+            AutomationProperties.SetHelpText(button, (string)button.ToolTip);
+            AutomationProperties.SetItemStatus(
+                button,
+                draftIntent == intent ? L("Selected", "Избрано") : ""
+            );
+            button.Foreground =
+                draftIntent == intent
+                    ? SystemParameters.HighContrast
+                        ? SystemColors.HighlightTextBrush
+                        : Theme.Brush("Accent")
+                    : Theme.Brush("TextBrush");
             Highlight(name, draftIntent == intent);
         }
     }
@@ -239,11 +269,22 @@ internal static partial class Desktop
     static string GameRequirement(Title t, Meter meter)
     {
         if (meter.Adapter?.Integrated == true)
-            return "Shared graphics memory varies with system RAM use.";
+            return L(
+                "Shared graphics memory varies with system RAM use.",
+                "Споделената видеопамет зависи от използването на RAM."
+            );
         if (t.Need <= 0)
-            return "VRAM requirement unknown for this title.";
-        string available = meter.VramAvailable ? $" {meter.Free:0.0} GiB currently free." : "";
-        return $"Bundled estimate {t.Need} GiB dedicated VRAM · low confidence, settings unknown.{available}";
+            return L(
+                "VRAM requirement unknown for this title.",
+                "Неизвестно изискване за видеопамет."
+            );
+        string available = meter.VramAvailable
+            ? L($" {meter.Free:0.0} GiB currently free.", $" Свободни {meter.Free:0.0} GiB.")
+            : L(" Availability unknown.", " Няма данни за свободната памет.");
+        return L(
+                $"Estimated {t.Need} GiB dedicated VRAM · Actual needs depend on settings.",
+                $"Прогноза за {t.Need} GiB VRAM · Зависи от настройките."
+            ) + available;
     }
 
     static string LearningAdvice(Title title, Policy preferences, FrameEvidence evidence)
@@ -251,8 +292,14 @@ internal static partial class Desktop
         if (!preferences.Measure || !preferences.Learn || evidence != null || FrameSource == null)
             return "";
         return frameContexts.TryGetValue(title.ID, out var cached) && cached.Environment != null
-            ? " A learned cap needs three recent matching sessions."
-            : " Learned caps need a readable game configuration, driver version and display mode.";
+            ? L(
+                " A learned cap needs three recent matching sessions.",
+                " За адаптивен лимит са нужни три скорошни сравними сесии."
+            )
+            : L(
+                " Learned caps need a readable game configuration, driver version and display mode.",
+                " Нужни са данни за настройките, драйвера и режима на екрана."
+            );
     }
 
     static Policy Draft() =>
@@ -280,7 +327,12 @@ internal static partial class Desktop
         if (editTitle == null || Session.Active || LauncherOnly(editTitle))
             return;
         FillProfile(Draft().ForIntent(editTitle, intent));
-        Notify("Save the preferences to use this profile on the next launch.");
+        Notify(
+            L(
+                "Save the preferences to use this profile on the next launch.",
+                "Запазете профила, за да го използвате при следващото стартиране."
+            )
+        );
     }
 
     static void ApplyIntent(string name)
@@ -314,7 +366,7 @@ internal static partial class Desktop
         learned.Clear();
         overrideMode = -1;
         FillPerformance();
-        Notify("Saved for " + editTitle.Name);
+        Notify(L("Saved for ", "Запазено за ") + editTitle.Name);
     }
 
     static void BindPerformance()
@@ -342,17 +394,23 @@ internal static partial class Desktop
             Control<CheckBox>(key).Click += (s, e) => RefreshPerformance();
         Wire("SavePerf", SavePreferences);
         Wire("Defaults", () =>
-            Confirm("Reset preferences and learned samples for " + editTitle.Name + "?", () =>
-            {
-                if (Session.Active)
-                    return;
-                File.Delete(History.PathFor(editTitle));
-                File.Delete(Policy.FileName(editTitle));
-                settings[editTitle.ID] = new Policy(editTitle);
-                learned.Clear();
-                FillPerformance();
-                Notify("Game defaults restored.");
-            })
+            Confirm(
+                L(
+                    $"Reset preferences and learned samples for {editTitle.Name}?",
+                    $"Да се нулират ли настройките и запазените измервания за {editTitle.Name}?"
+                ),
+                () =>
+                {
+                    if (Session.Active)
+                        return;
+                    File.Delete(History.PathFor(editTitle));
+                    File.Delete(Policy.FileName(editTitle));
+                    settings[editTitle.ID] = new Policy(editTitle);
+                    learned.Clear();
+                    FillPerformance();
+                    Notify("Game defaults restored.");
+                }
+            )
         );
         Wire("QueueShot", () =>
         {

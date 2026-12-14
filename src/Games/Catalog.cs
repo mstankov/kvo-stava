@@ -135,22 +135,43 @@ internal static class Catalog
         );
     }
 
-    public static Title[] Scan()
+    // Rescans run off the UI thread. Never mutate the live launch/recovery definitions there.
+    internal static Title[] ScanDetached() =>
+        Scan(
+            Title
+                .Known.Select(t => new Title(
+                    t.Name,
+                    t.ID,
+                    string.Join('|', t.Exe),
+                    t.Caps[0],
+                    t.Caps[1],
+                    t.Caps[2],
+                    t.Need,
+                    t.FileMode ? "file"
+                        : t.Preview ? "advice"
+                        : "driver"
+                ))
+                .ToArray()
+        );
+
+    public static Title[] Scan() => Scan(Title.Known);
+
+    static Title[] Scan(Title[] definitions)
     {
         if (LocalData.Testing)
         {
-            foreach (var title in Title.Known)
+            foreach (var title in definitions)
                 title.Installed = true;
-            return Title.Known;
+            return definitions;
         }
-        var titles = Title.Known.ToDictionary(t => t.ID);
+        var titles = definitions.ToDictionary(t => t.ID);
         bool hasNvidiaProfiles = File.Exists(
             Path.Combine(Environment.SystemDirectory, "nvapi64.dll")
         );
         if (!hasNvidiaProfiles)
-            foreach (var game in Title.Known.Where(game => !game.FileMode))
+            foreach (var game in definitions.Where(game => !game.FileMode))
                 game.Preview = true;
-        foreach (var t in Title.Known)
+        foreach (var t in definitions)
             t.Installed = File.Exists(t.LaunchPath());
         TryRead(() =>
         {

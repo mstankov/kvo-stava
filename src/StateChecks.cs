@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -125,10 +126,11 @@ internal static partial class Desktop
         );
         widget.Width = 318;
         widget.Height = 192;
+        var homeSort = mainRanks.Index;
         var tabs = WidgetControl<System.Windows.Controls.Primitives.UniformGrid>("RankTabs");
         ((Button)tabs.Children[1]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         WidgetPreview("Compact.png");
-        check(widgetRanks.Index == 1 && mainRanks.Index == 0, "independent CPU tab");
+        check(widgetRanks.Index == 1 && mainRanks.Index == homeSort, "independent CPU tab");
         widget.Width = 368;
         widget.Height = 432;
         running = null;
@@ -199,14 +201,14 @@ internal static partial class Desktop
         Refresh();
         check(Control<TextBlock>("Core").Text.Contains("GPU —"), "GPU unavailable");
         RecordChart();
-        check(gpus.Count == 0, "no fake GPU line");
-        cpus.Clear();
-        cpus.Enqueue(27);
-        cpus.Enqueue(64);
+        check(historySamples.Last().Gpu.Used == null, "no fake GPU line");
+        historySamples.Clear();
+        AddTestSample(0, 27, null);
+        AddTestSample(1, 64, null);
         Plot();
         check(
             mainHistory.Move(System.Windows.Input.Key.Home)
-                && mainHistory.Selected == 29
+                && mainHistory.Selected == 0
                 && System
                     .Windows.Automation.AutomationProperties.GetItemStatus(Control<Grid>("Plot"))
                     .Contains("CPU 27%   GPU —"),
@@ -214,12 +216,12 @@ internal static partial class Desktop
         );
         check(
             mainHistory.Move(System.Windows.Input.Key.Right)
-                && mainHistory.Selected == 30
+                && mainHistory.Selected == 1
                 && mainHistory.Move(System.Windows.Input.Key.Right)
-                && mainHistory.Selected == 30,
+                && mainHistory.Selected == 1,
             "chart keyboard inspection stops at latest sample"
         );
-        cpus.Clear();
+        historySamples.Clear();
         Plot();
         check(
             !mainHistory.Move(System.Windows.Input.Key.End) && mainHistory.Selected == -1,
@@ -227,10 +229,7 @@ internal static partial class Desktop
         );
         check(!CanAnimate, "static QA captures respect reduced motion");
         Tab(0);
-        check(
-            overviewDials[2].ToolTip.ToString().Contains("unavailable"),
-            "no invented VRAM capacity"
-        );
+        check(ReadMeter(2).Description.Contains("unavailable"), "no invented VRAM capacity");
         Tab(3);
         previous = -1;
         UpdateMood();

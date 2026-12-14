@@ -5,12 +5,13 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <EnableDefaultPageItems>false</EnableDefaultPageItems>
-    <AssemblyName>KvoStava</AssemblyName>
-    <Product>KVO STAVA</Product>
+    <AssemblyName>WhatNow</AssemblyName>
+    <AssemblyTitle>WHAT NOW</AssemblyTitle>
+    <Product>WHAT NOW</Product>
     <Authors>Martin Stankov</Authors>
     <Company>Stankov Solutions</Company>
-    <Version>1.0.1</Version>
-    <ApplicationIcon>Assets/wonder.ico</ApplicationIcon>
+    <Version>1.0.2</Version>
+    <ApplicationIcon>Assets/mint-moderate.ico</ApplicationIcon>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>

@@ -48,7 +48,7 @@ internal static partial class Desktop
                 if (alerts && vramPressure.Active)
                     tray.ShowBalloonTip(
                         4500,
-                        "KVO STAVA · Low free VRAM",
+                        "WHAT NOW · Low free VRAM",
                         "External launch. No settings changed.",
                         Forms.ToolTipIcon.Info
                     );
@@ -149,8 +149,6 @@ internal static partial class Desktop
             if (!ReadyForLoad(selected))
                 return;
             var launcherOnly = LauncherOnly(selected);
-            if (!launcherOnly && !ApproveChanges())
-                return;
             var pref = settings[selected.ID];
             sessionAuto = overrideMode < 0;
             sessionTier = sessionAuto ? pref.Tier(data, selected) : overrideMode;
@@ -158,7 +156,32 @@ internal static partial class Desktop
                 PrepareFrameContext(selected, pref);
             sessionCap = Limit(selected, sessionTier);
             if (!launcherOnly)
+            {
+                var game = selected;
+                var source = FrameSource;
+                if (BuildLaunchConfirmation(game, pref, sessionCap).ShowDialog() != true)
+                    return;
+                // A modal dialog pumps dispatcher events. Do not apply a different plan.
+                Detect();
+                if (
+                    running != null
+                    || selected != game
+                    || Session.Active
+                    || LauncherOnly(game)
+                    || pref != settings[game.ID]
+                    || (pref.Measure && source != FrameSource)
+                )
+                {
+                    Notify(
+                        L(
+                            "Launch conditions changed. Review the game again.",
+                            "Условията за стартиране се промениха. Проверете играта отново."
+                        )
+                    );
+                    return;
+                }
                 Session.Apply(selected, sessionTier, null, sessionCap, pref.Dynamic, pref.Min);
+            }
             if (Session.Active)
             {
                 report.Start();

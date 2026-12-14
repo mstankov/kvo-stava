@@ -12,6 +12,87 @@ namespace KvoStava;
 
 internal static partial class Desktop
 {
+    static Meter SampleWorkspace(double free = 6.4)
+    {
+        var apps = ProcessSnapshot.Create(
+            new()
+            {
+                [41001] = "Visual Studio Code",
+                [41002] = "Blender",
+                [41003] = "Firefox",
+            },
+            new()
+            {
+                [41001] = 18,
+                [41002] = 41,
+                [41003] = 4,
+            },
+            new()
+            {
+                [41001] = 4,
+                [41002] = 25,
+                [41003] = 2,
+            },
+            new()
+            {
+                [41001] = 308,
+                [41002] = 2048,
+                [41003] = 178,
+            },
+            new()
+            {
+                [41001] = 1100,
+                [41002] = 5520,
+                [41003] = 850,
+            },
+            []
+        );
+        var sample = new Meter
+        {
+            Valid = true,
+            CpuAvailable = true,
+            GPU = 36,
+            CPU = 45,
+            Capacity = 12,
+            Free = free,
+            TotalRam = 32,
+            Ram = 12.5,
+            Temp = 55,
+            Detail = new Workload
+            {
+                BackgroundCPU = 41,
+                BackgroundGPU = 25,
+                Processes = apps,
+                Top =
+                [
+                    Ranking.Build(apps.Groups, g => g.Gpu, "Idle"),
+                    Ranking.Build(apps.Groups, g => g.Cpu, "Idle"),
+                    Ranking.Build(apps.Groups, g => g.Vram, "Idle"),
+                ],
+            },
+            SystemContext = new(Battery: new(68, false, false)),
+        };
+        historySamples = new();
+        for (int i = 0; i < 31; i++)
+        {
+            int cpuValue = 27 + (int)(15 * Math.Sin(i / 2.8)) + i % 8;
+            int gpuValue = 45 + (int)(19 * Math.Cos(i / 3.2)) + i % 5;
+            historySamples.Enqueue(
+                new(
+                    i * 3000,
+                    DateTime.Today.AddSeconds(i * 3),
+                    null,
+                    null,
+                    i == 30 ? MeterReading.From(sample, 0) : MeterReading.Create(0, gpuValue),
+                    i == 30 ? MeterReading.From(sample, 1) : MeterReading.Create(1, cpuValue),
+                    MeterReading.From(sample, 2),
+                    MeterReading.From(sample, 3)
+                )
+            );
+        }
+        return sample;
+    }
+
     static void CheckWidgetV1(Action<bool, string> check)
     {
         if (!testing)
@@ -19,8 +100,11 @@ internal static partial class Desktop
 
         var old = (
             data,
-            cpus,
-            gpus,
+            historySamples,
+            widgetTiming,
+            largeWidgetText,
+            fittedPresentation,
+            fittedHeight,
             layout,
             tracked,
             running,
@@ -55,72 +139,7 @@ internal static partial class Desktop
             noticeTill = DateTime.MinValue;
             Theme.Apply(0, false);
             WidgetControl<Image>("TinyMascot").Source = Mascot.ImageFor(1, 0);
-            var apps = ProcessSnapshot.Create(
-                new()
-                {
-                    [41001] = "Visual Studio Code",
-                    [41002] = "Blender",
-                    [41003] = "Firefox",
-                },
-                new()
-                {
-                    [41001] = 18,
-                    [41002] = 41,
-                    [41003] = 4,
-                },
-                new()
-                {
-                    [41001] = 4,
-                    [41002] = 25,
-                    [41003] = 2,
-                },
-                new()
-                {
-                    [41001] = 308,
-                    [41002] = 2048,
-                    [41003] = 178,
-                },
-                new()
-                {
-                    [41001] = 1100,
-                    [41002] = 5520,
-                    [41003] = 850,
-                },
-                []
-            );
-            data = new Meter
-            {
-                Valid = true,
-                CpuAvailable = true,
-                GPU = 36,
-                CPU = 45,
-                Capacity = 12,
-                Free = 6.4,
-                TotalRam = 32,
-                Ram = 12.5,
-                Temp = 55,
-                Detail = new Workload
-                {
-                    BackgroundCPU = 41,
-                    BackgroundGPU = 25,
-                    Processes = apps,
-                    Top =
-                    [
-                        Ranking.Build(apps.Groups, g => g.Gpu, "Idle"),
-                        Ranking.Build(apps.Groups, g => g.Cpu, "Idle"),
-                        Ranking.Build(apps.Groups, g => g.Vram, "Idle"),
-                    ],
-                },
-                SystemContext = new(Battery: new(68, false, false)),
-            };
-            cpus = new();
-            gpus = new();
-            for (int i = 0; i < 31; i++)
-            {
-                cpus.Enqueue(27 + (int)(15 * Math.Sin(i / 2.8)) + i % 8);
-                gpus.Enqueue(45 + (int)(19 * Math.Cos(i / 3.2)) + i % 5);
-            }
-
+            data = SampleWorkspace();
             widget.Width = widget.MinWidth;
             SetWidgetView(WidgetPresentation.Thin);
             WidgetPreview("Widget-Thin.png");
@@ -132,7 +151,7 @@ internal static partial class Desktop
                 "thin widget lays out all four readings"
             );
             check(
-                WidgetControl<TextBlock>("WR").Text == $"{data.Ram:0.0} GiB"
+                WidgetControl<TextBlock>("WR").Text == $"{data.TotalRam - data.Ram:0.0} GiB"
                     && AutomationProperties.GetName(WidgetControl<TextBlock>("WR")).Contains("RAM"),
                 "widget memory readings have units and accessible names"
             );
@@ -198,16 +217,32 @@ internal static partial class Desktop
             missingSince = DateTime.MinValue;
             sessionCap = 120;
             data.GPU = 83;
+            historySamples = new(
+                historySamples
+                    .SkipLast(1)
+                    .Append(historySamples.Last() with { Gpu = MeterReading.From(data, 0) })
+            );
             advice = "";
             frameLine = "118.6 FPS  ·  1% low 101.9  ·  P99 9.8 ms";
+            widgetTiming = new Timing
+            {
+                Reliable = true,
+                Fps = 118.6,
+                Low = 101.9,
+                P99 = 9.8,
+            };
             WidgetPreview("Widget-Play.png");
             check(
-                WidgetControl<TextBlock>("Predict").Text == "120 FPS cap"
+                WidgetControl<UniformGrid>("FrameStats").Visibility == Visibility.Visible
+                    && WidgetControl<TextBlock>("MeasuredFps").Text == "119"
+                    && WidgetControl<TextBlock>("MeasuredP99").Text == $"{9.8:0.#}"
+                    && WidgetControl<TextBlock>("Predict").Text == "120 FPS cap"
                     && WidgetControl<TextBlock>("WNote").Text == frameLine
                     && WidgetControl<TextBlock>("PlayingTitle").Text == title.Name,
                 "expanded gaming widget shows the launch cap and measured result"
             );
             check(File.Exists(Path.Combine(LocalData.Root, "Widget-Play.png")), "widget capture");
+            CheckWidgetUpgrade(check);
             CheckWidgetContent(check);
             CheckWidgetDensityAndLanguage(check);
             CheckWidgetWarnings(check);
@@ -218,8 +253,11 @@ internal static partial class Desktop
             widget.Hide();
             (
                 data,
-                cpus,
-                gpus,
+                historySamples,
+                widgetTiming,
+                largeWidgetText,
+                fittedPresentation,
+                fittedHeight,
                 layout,
                 tracked,
                 running,
@@ -253,6 +291,91 @@ internal static partial class Desktop
         widget.Show();
         PaintWidget();
         widget.Hide();
+    }
+
+    static void CheckWidgetUpgrade(Action<bool, string> check)
+    {
+        check(
+            ReadWidgetSizing("v1|198|Thin|1", 198) == (WidgetPresentation.Thin, true)
+                && ReadWidgetSizing("broken", 192) == (WidgetPresentation.Compact, false)
+                && ReadWidgetSizing("v1|198|Thin|1", 432).View == WidgetPresentation.Expanded,
+            "widget preset persists independently of adaptive height and ignores stale or malformed settings"
+        );
+        check(
+            ClampWidgetSpan(900, 318, 900, 0, -540, 1.5) == 360
+                && ClampWidgetSpan(900, 318, 900, 1920, 1520, 1.25) == 320,
+            "resize honors the remaining work area on mixed-DPI displays with negative origins"
+        );
+        string[] unchanged = WriteWidgetModules(widgetModules);
+        EditWidgetModules(widget, (window, readings, large, preview) =>
+        {
+            CaptureWindow(window, "Widget-Editor");
+            var before = preview.Text;
+            large.IsChecked = true;
+            large.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            check(
+                preview.Text != before
+                    && preview.Text.Contains("Large")
+                    && readings.Items.Count == 10,
+                "widget editor updates the projected preset before Apply"
+            );
+            ((CheckBox)((ListBoxItem)readings.Items[0]).Content).IsChecked = false;
+        });
+        check(
+            unchanged.SequenceEqual(WriteWidgetModules(widgetModules)) && !largeWidgetText,
+            "closing a staged widget edit discards unsaved choices"
+        );
+        int oldOpacity = opacity,
+            oldLayout = layout;
+        double oldWidth = widget.Width;
+        try
+        {
+            widget.Width = 318;
+            opacity = 55;
+            foreach (int context in new[] { 0, 1, 2 })
+            {
+                layout = context;
+                foreach (var size in Enum.GetValues<WidgetPresentation>())
+                {
+                    SetWidgetView(size);
+                    foreach (bool large in new[] { true, false })
+                    {
+                        SetLargeWidgetText(large);
+                        widget.Show();
+                        LayoutHud();
+                        PaintWidget();
+                        widget.UpdateLayout();
+                        var readings = WidgetControl<Grid>("Readings");
+                        check(
+                            WidgetView == size
+                                && readings.Children.Count == (large ? 2 : 4)
+                                && readings
+                                    .TransformToAncestor((Visual)widget.Content)
+                                    .TransformBounds(new Rect(readings.RenderSize))
+                                    .Bottom <= widget.Height
+                                && WidgetControl<Border>("Scrim").Opacity > 0,
+                            $"context {context}, {size}, large={large} keeps the projected readings visible at 55% opacity"
+                        );
+                        widget.Hide();
+                    }
+                }
+            }
+            SetLargeWidgetText(true);
+            WidgetPreview("Widget-Large.png");
+            widgetTiming = null;
+            PaintWidgetFixture();
+            check(
+                WidgetControl<UniformGrid>("FrameStats").Visibility == Visibility.Collapsed,
+                "no obsolete frame rate when sampling is unavailable"
+            );
+        }
+        finally
+        {
+            layout = oldLayout;
+            opacity = oldOpacity;
+            widget.Width = oldWidth;
+            SetLargeWidgetText(false);
+        }
     }
 
     static void CheckWidgetContent(Action<bool, string> check)
@@ -346,7 +469,7 @@ internal static partial class Desktop
                 WidgetPreview($"Widget-{size}-Warning.png");
                 check(
                     status.Visibility == Visibility.Visible
-                        && WarningText() == ActiveIssue().Short
+                        && WarningText() == ActiveIssue().Short + " · 77 °C"
                         && WidgetControl<TextBlock>("IssueCount").Text.TrimStart().StartsWith("+")
                         && WidgetButton("WidgetMenu").Visibility == Visibility.Visible
                         && AutomationProperties.GetHelpText(status).Contains("slowdown"),
@@ -436,7 +559,7 @@ internal static partial class Desktop
                         == "Shift+F10"
                     && AutomationProperties
                         .GetName(WidgetControl<TextBlock>("WR"))
-                        .Contains("налична RAM")
+                        .Contains("заети")
                     && WidgetControl<TextBlock>("Predict").Text == "Лимит 120 FPS",
                 "Bulgarian readings, session evidence, and keyboard menu have accessible labels"
             );

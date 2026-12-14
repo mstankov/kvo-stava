@@ -1,5 +1,7 @@
 # Interface review and action plan · 1.0.1 preview
 
+For the full dashboard and widget redesign, start with the [UI upgrade worker handoff](ui-upgrade/README.md). The table below records the earlier preview work.
+
 Users need to decide whether to start a game, see what is competing for resources and check what changed afterward. The widget needs to answer the second question without taking focus.
 
 | Surface | Friction observed | Design action |

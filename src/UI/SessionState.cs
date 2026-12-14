@@ -94,7 +94,7 @@ internal static partial class Desktop
         if (!testing && alerts)
             tray.ShowBalloonTip(
                 5000,
-                "KVO STAVA · Restore pending",
+                "WHAT NOW · Restore pending",
                 "Review History before starting another game.",
                 System.Windows.Forms.ToolTipIcon.Warning
             );
@@ -142,7 +142,7 @@ internal static partial class Desktop
                 return;
             }
             Confirm(
-                "Exit with recovery pending? The recovery file will be kept. Reopen KVO STAVA to retry.",
+                "Exit with recovery pending? The recovery file will be kept. Reopen WHAT NOW to retry.",
                 Restore
             );
             return;

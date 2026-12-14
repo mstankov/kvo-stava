@@ -15,6 +15,8 @@ internal static partial class Desktop
     static void BindWidgetMenu()
     {
         var anchor = WidgetButton("WidgetMenu");
+        if (anchor.ContextMenu != null)
+            anchor.ContextMenu.IsOpen = false;
         var menu = new ContextMenu
         {
             Style = (Style)widget.FindResource("WidgetMenuSurface"),
@@ -46,65 +48,72 @@ internal static partial class Desktop
             return item;
         }
 
-        void Separator() =>
+        void Heading(string label) =>
             menu.Items.Add(
-                new Separator
+                new TextBlock
                 {
-                    Margin = new Thickness(5, 3, 5, 3),
-                    Background = new SolidColorBrush(Color.FromRgb(66, 84, 108)),
+                    Text = label,
+                    FontWeight = FontWeights.SemiBold,
+                    FontSize = 12,
+                    Margin = new Thickness(10, 6, 6, 4),
+                    Foreground = Theme.Brush("Accent"),
+                    IsHitTestVisible = false,
                 }
             );
         void Click(string id) =>
             WidgetButton(id).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
-        var thin = Add(
-            L("_Thin view", "_Тънък изглед"),
-            () => SetWidgetView(WidgetPresentation.Thin),
-            true
-        );
+        Heading(L("View", "Изглед"));
+        var thin = Add(L("_Glance", "_Кратък"), () => SetWidgetView(WidgetPresentation.Thin), true);
         var compact = Add(
-            L("_Compact view", "_Компактен изглед"),
+            L("_Compact", "К_омпактен"),
             () => SetWidgetView(WidgetPresentation.Compact),
             true
         );
         var expanded = Add(
-            L("_Expanded view", "_Разширен изглед"),
+            L("_Expanded", "_Разширен"),
             () => SetWidgetView(WidgetPresentation.Expanded),
             true
         );
         Add(L("Customi_ze content…", "_Настройки на съдържанието…"), () =>
             EditWidgetModules(widget)
         ).Tag = "content";
-        Separator();
+        var large = Add(
+            L("Larger readi_ngs", "_Едри показания"),
+            () => SetLargeWidgetText(!largeWidgetText),
+            true
+        );
+        Heading(L("Actions", "Действия"));
         var launch = Add(L("_Smart Launch", "_Умно стартиране"), PrimaryAction);
         var profile = Add(L("Next launch pro_file…", "_Профил за стартиране…"), () =>
             EditWidgetLaunchProfile(widget)
         );
-        Add(L("_Games", "_Игри"), () =>
+        Add(L("Ga_mes", "_Игри"), () =>
         {
             Show();
             Tab(4);
         });
         Add(L("_Dashboard", "_Табло"), Show);
-        var current = Add(L("Current _status", "_Текущо състояние"), OpenIssue);
+        var current = Add(L("Current status", "Текущо състояние"), OpenIssue);
         Add(L("Hea_lth", "_Състояние"), () =>
         {
             Show();
             Tab(6);
         });
-        Add(L("_Review load", "П_реглед на товара"), () => Click("WidgetReview"));
+        Add(L("_Review load", "Преглед на товара"), () => Click("WidgetReview"));
         var light = Add(L("_Brightness", "_Яркост"), () => Click("Light"));
-        Separator();
-        var pin = Add(L("Stay on to_p", "Винаги _отгоре"), () => Click("Pin"), true);
+        Heading(L("Window", "Прозорец"));
+        var pin = Add(L("Stay on to_p", "_Винаги отгоре"), () => Click("Pin"), true);
         var alpha = Add(L("_Opacity", "Прозра_чност"), () => Click("Alpha"));
-        var move = Add(L("_Move to next display", "Пре_мести на следващия екран"), () =>
+        var move = Add(L("Move to ne_xt display", "Пре_мести на следващия екран"), () =>
             Click("Move")
         );
-        Add(L("Click-throu_gh", "П_ропускай кликванията"), TogglePass).Tag = "click-through";
-        Add(L("_Hide widget", "_Скрий уиджета"), () => Click("WX"));
+        Add(L("Click-thro_ugh…", "Пропускай кликванията…"), TogglePass).Tag = "click-through";
+        Add(L("_Hide widget", "Скри_й уиджета"), () => Click("WX"));
 
         menu.Opened += (_, _) =>
         {
+            large.IsChecked = largeWidgetText;
             thin.IsChecked = WidgetView == WidgetPresentation.Thin;
             compact.IsChecked = WidgetView == WidgetPresentation.Compact;
             expanded.IsChecked = WidgetView == WidgetPresentation.Expanded;
@@ -118,18 +127,18 @@ internal static partial class Desktop
             launch.IsEnabled = CurrentState is PlayState.Ready or PlayState.Empty;
             launch.Header =
                 CurrentState == PlayState.Empty ? L("_Add game", "_Добави игра")
-                : LauncherOnly(selected) ? L("_Open launcher", "_Отвори стартера")
+                : LauncherOnly(selected) ? L("Open launcher", "Отвори стартера")
                 : L("_Smart Launch", "_Умно стартиране");
             profile.IsEnabled = CurrentState == PlayState.Ready && !LauncherOnly(selected);
             var issue = ActiveIssue();
             current.Header =
                 issue.Severity > 0
                     ? WidgetIssueLabel(issue).Replace("_", "__", StringComparison.Ordinal)
-                    : L("Current _status", "_Текущо състояние");
+                    : L("Current status", "Текущо състояние");
             current.ToolTip = WidgetIssueDetail(issue);
             light.Header =
                 !brightness.Profiles.Any(p => p.Enabled)
-                    ? L("_Set up brightness", "_Настрой яркостта")
+                    ? L("Set up _brightness", "Настрой _яркостта")
                 : paused ? L("_Brightness · Paused", "_Яркост · Пауза")
                 : manual.Length > 0 ? L("_Brightness · ", "_Яркост · ") + manual
                 : L("_Brightness · Automatic", "_Яркост · Автоматично");
@@ -151,6 +160,10 @@ internal static partial class Desktop
                 })
             );
         };
-        anchor.Click += (_, _) => menu.IsOpen = !menu.IsOpen;
+        menu.Closed += (_, _) =>
+        {
+            if (widget.IsActive && !pass)
+                anchor.Focus();
+        };
     }
 }

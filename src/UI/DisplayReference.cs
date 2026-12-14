@@ -48,6 +48,9 @@ internal static partial class Desktop
             var changes = DisplayInventory
                 .Connected()
                 .Where(p => p.ModeKnown && !string.IsNullOrEmpty(p.Identity))
+                .GroupBy(p => p.Identity)
+                .Where(group => group.Count() == 1)
+                .Select(group => group.First())
                 .Select(p =>
                     (
                         p.model,

@@ -12,6 +12,8 @@ internal static partial class Desktop
 
     static void LocalizeWidgetChrome()
     {
+        if (WidgetButton("WidgetMenu").ContextMenu != null)
+            BindWidgetMenu();
         if (widget.FindName("WBCaption") != null)
         {
             Write("WBCaption", L("BATTERY", "БАТЕРИЯ"));
@@ -20,7 +22,7 @@ internal static partial class Desktop
             Write("WFanRpmCaption", L("FAN RPM", "ВЕНТ. ОБ/МИН"));
             Write("WTCaption", L("GPU TEMP °C", "GPU ТЕМП. °C"));
         }
-        widget.Title = L("KVO STAVA · Desktop widget", "KVO STAVA · Уиджет за работния плот");
+        widget.Title = L("WHAT NOW · Desktop widget", "WHAT NOW · Уиджет за работния плот");
         widget.Language = System.Windows.Markup.XmlLanguage.GetLanguage(L("en", "bg"));
         SetWidgetButtonLabel("WidgetMenu", L("Widget menu", "Меню на уиджета"));
         SetWidgetButtonLabel("WAvatar", L("Choose mascot", "Избери талисман"));
@@ -31,14 +33,18 @@ internal static partial class Desktop
             "Drag to move · Double-click to compact or expand",
             "Плъзни за преместване · Двукратно щракване за свиване или разгъване"
         );
-        WidgetControl<Thumb>("Grip").ToolTip = L("Drag to resize", "Плъзни за преоразмеряване");
+        WidgetControl<Thumb>("Grip").ToolTip = L(
+            "Drag or press Ctrl+Shift+arrows to resize",
+            "Плъзнете или натиснете Ctrl+Shift+стрелки за преоразмеряване"
+        );
         AutomationProperties.SetName(
             WidgetControl<ListBox>("Options"),
             L("Brightness options", "Настройки за яркост")
         );
-        Write("VramLabel", L("VRAM FREE", "СВОБ. VRAM"));
-        Write("RamLabel", L("RAM FREE", "СВОБ. RAM"));
-        Write("TrendLabel", L("Recent load", "Скорошен товар"));
+        Write("VramLabel", L("VRAM used", "VRAM заета"));
+        Write("RamLabel", L("RAM used", "RAM заета"));
+        if (widgetHistory == null)
+            Write("TrendLabel", L("Recent load", "Натоварване"));
         AutomationProperties.SetName(
             WidgetControl<Grid>("ChartSurface"),
             L(
@@ -58,11 +64,19 @@ internal static partial class Desktop
     static void LocalizeWidgetRankTabs()
     {
         var tabs = WidgetControl<UniformGrid>("RankTabs");
-        if (tabs.Children.Count < 5)
+        if (tabs.Children.Count < 6)
             return;
         if (widgetRanksBulgarian != bulgarian)
         {
-            string[] labels = ["GPU", "CPU", "VRAM", L("Trend", "Товар"), L("View all", "Всички")];
+            string[] labels =
+            [
+                "GPU",
+                "CPU",
+                "VRAM",
+                L("Trend", "Тренд"),
+                "RAM",
+                L("All", "Всички"),
+            ];
             string[] tips =
             [
                 L(
@@ -72,6 +86,7 @@ internal static partial class Desktop
                 L("Share of total CPU capacity", "Дял от общия капацитет на процесора"),
                 L("Dedicated memory across adapters", "Собствена видеопамет на адаптерите"),
                 L("Last 90 seconds", "Последните 90 секунди"),
+                L("RAM working sets", "Работна памет на приложенията"),
                 L("Search and sort all processes", "Търсене и сортиране на всички процеси"),
             ];
             for (int i = 0; i < labels.Length; i++)
@@ -79,7 +94,7 @@ internal static partial class Desktop
                 var tab = (Button)tabs.Children[i];
                 tab.Content = labels[i];
                 tab.ToolTip = tips[i];
-                AutomationProperties.SetName(tab, labels[i]);
+                AutomationProperties.SetName(tab, i == 5 ? tips[i] : labels[i]);
             }
             widgetRanksBulgarian = bulgarian;
         }

@@ -40,11 +40,11 @@ internal static partial class Desktop
             metric == 3
                 ? $"Only {data.Ram:0.00} GiB RAM available. Review memory use before starting another workload."
             : metric == 2
-                ? $"Only {data.Free:0.00} GiB VRAM free. Review graphics memory use if frames stutter."
+                ? $"Only {CurrentReading.Free:0.00} GiB VRAM free. Review graphics memory use if frames stutter."
             : CoolingSummary();
         var telemetry = HealthReading(cooling);
         reading.Text = compact && telemetry == "GPU sensors unavailable" ? "GPU —" : telemetry;
-        reading.Foreground = label == "" ? Brushes.LightSteelBlue : Brushes.White;
+        reading.Foreground = label == "" ? Theme.Brush("Muted") : Theme.Brush("TextBrush");
         button.CommandParameter = metric;
         var action = compact ? WidgetButton("WidgetReview") : ButtonNamed("ReviewLoad");
         var current = ActiveIssue();
@@ -68,7 +68,7 @@ internal static partial class Desktop
         var badge = (TextBlock)Window.GetWindow(button).FindName(reading.Name + "Badge");
         badge.Text = label;
         badge.Visibility = label == "" ? Visibility.Collapsed : Visibility.Visible;
-        badge.Foreground = fan ? Brushes.White : Brushes.PeachPuff;
+        badge.Foreground = fan ? Theme.Brush("TextBrush") : Theme.Brush("Advisory");
         button.ToolTip =
             telemetry
             + "\n"

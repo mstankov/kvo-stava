@@ -32,7 +32,7 @@ internal static partial class Desktop
             nextCoolingNotice = DateTime.UtcNow.AddMinutes(2);
             tray.ShowBalloonTip(
                 5000,
-                "KVO STAVA · Cooling",
+                "WHAT NOW · Cooling",
                 view.Warning + ". Pause heavy workloads and check cooling.",
                 FormsIcon()
             );
@@ -43,7 +43,12 @@ internal static partial class Desktop
     {
         var view = FreshCooling();
         if (view == null)
-            return "Waiting for cooling data";
+            return data.GpuTemperature.HasValue
+                ? L(
+                    "GPU temperature is live. Fan and cooling history are not available yet.",
+                    "Температурата на GPU е налична. Все още няма данни за вентилаторите и историята."
+                )
+                : L("Waiting for cooling data", "Изчакват се данни за охлаждането");
         var fans = view.Current.Fans;
         var line =
             fans.Length == 0
@@ -74,13 +79,13 @@ internal static partial class Desktop
         Text(
             "CoolState",
             view?.Warning != null ? $"Check cooling · {HealthReading(view)}"
-                : view?.Current.Celsius is int t ? $"{t} °C"
-                : data.GpuTemperature is int current ? $"{current} °C"
+                : view?.Current.Celsius is int t ? $"GPU · {t} °C"
+                : data.GpuTemperature is int current ? $"GPU · {current} °C"
                 : "Temperature unavailable"
         );
         var status = Control<TextBlock>("CoolState");
         if (view?.Warning != null)
-            status.Foreground = Brushes.Orange;
+            status.Foreground = Theme.Brush("Advisory");
         else
             status.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
         Text(

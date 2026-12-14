@@ -13,6 +13,12 @@ internal record ProcessReading(
     double? Ram
 )
 {
+    internal long StartTicks { get; init; }
+    public bool MissingCpu => Cpu == null;
+    public bool MissingGpu => Gpu == null;
+    public bool MissingRam => Ram == null;
+    public bool MissingVram => Vram == null;
+
     public string Initial => string.IsNullOrEmpty(Name) ? "?" : Name[..1].ToUpperInvariant();
     public string Details => $"{Name}   ·   PID {Pid}\n{Describe(Cpu, Gpu, Vram, Ram)}";
 
@@ -121,6 +127,7 @@ internal sealed class ProcessSnapshot
         var excluded = new HashSet<string>(gameNames, StringComparer.OrdinalIgnoreCase)
         {
             "KvoStava",
+            "WhatNow",
             "dwm",
             "System",
             "svchost",
@@ -154,7 +161,8 @@ internal sealed class ProcessSnapshot
         Dictionary<int, double> gpu,
         Dictionary<int, double> vram,
         Dictionary<int, double> ram,
-        string[] games
+        string[] games,
+        IReadOnlyDictionary<int, (string Name, double Time, long Start)> identities = null
     )
     {
         static double? Value(Dictionary<int, double> source, int pid) =>
@@ -170,7 +178,13 @@ internal sealed class ProcessSnapshot
                 Value(gpu, id),
                 Value(vram, id),
                 Value(ram, id)
-            ))
+            )
+            {
+                StartTicks =
+                    identities != null && identities.TryGetValue(id, out var identity)
+                        ? identity.Start
+                        : 0,
+            })
             .ToArray();
         return new ProcessSnapshot(rows, games);
     }

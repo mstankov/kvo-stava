@@ -1,4 +1,4 @@
-# Contributing to KVO STAVA
+# Contributing to WHAT NOW
 
 ## Local workflow
 

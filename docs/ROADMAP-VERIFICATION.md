@@ -25,7 +25,7 @@ A 90-second offscreen combined trial exercised 31 page changes, the expanded wid
 To compare, repeat runs in both orders from the same directory. Set the test shell's KVO_SYSTEM_WORKING_SET variable to 1 to leave residency to Windows and remove the variable for the default. Settings → Reduce memory use controls the same preference for regular users after restart. Windows restrictions and existing hard limits take precedence.
 
 ```powershell
-./tools/measure.ps1 -Executable ./KvoStava.exe -Seconds 90 -Repeat 2 -MaxResidentMB 150 -Scenarios hidden,thin,compact,gaming,work,dashboard,logging,navigation,combined -OutputPath ./measurements.json
+./tools/measure.ps1 -Executable ./WhatNow.exe -Seconds 90 -Repeat 2 -MaxResidentMB 150 -Scenarios hidden,thin,compact,gaming,work,dashboard,logging,navigation,combined -OutputPath ./measurements.json
 ```
 
 ### Interface pass
@@ -68,7 +68,7 @@ Separate 65-second runs measured hidden at 0.14% CPU, 212.8 MiB working and 145.
 
 ## Repeat the checks
 
-From the repository in PowerShell 7 on Windows, run `./tools/verify.ps1` and `./tools/package.ps1`. Extract the ZIP into a new directory. Run `./tools/measure.ps1 -Executable <path-to-KvoStava.exe> -Seconds 120 -Repeat 2` for repeated measurements. Check the [release procedure](RELEASING.md) before publishing.
+From the repository in PowerShell 7 on Windows, run `./tools/verify.ps1` and `./tools/package.ps1`. Extract the ZIP into a new directory. Run `./tools/measure.ps1 -Executable <path-to-WhatNow.exe> -Seconds 120 -Repeat 2` for repeated measurements. Check the [release procedure](RELEASING.md) before publishing.
 
 The UI suite renders at 96, 120, 144 and 192 DPI and checks minimum-size launch access. Render targets do not simulate moving a live window between different Windows scaling settings. Test actual 100%, 125%, 150% and 200% transitions, removal of a screen, restored widget placement, keyboard focus, Narrator and high contrast on physical displays. Test extended play and session recovery without deliberately crashing a PC.
 

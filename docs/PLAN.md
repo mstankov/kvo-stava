@@ -1,4 +1,4 @@
-# KVO STAVA action plan
+# WHAT NOW action plan
 
 ## 0.1 · Public Windows preview
 

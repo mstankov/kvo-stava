@@ -137,7 +137,13 @@ internal static partial class Desktop
                 history,
                 new[] { DateTime.Now.ToString("MM/dd  HH:mm") + "   " + msg }.Concat(rows.Take(99))
             );
-            if (dashboard != null && dashboard.IsVisible && page == 2 && !showIssues)
+            if (
+                dashboard != null
+                && dashboard.IsVisible
+                && page == 2
+                && !showSessions
+                && !showIssues
+            )
             {
                 Control<TextBox>("History").Height = 220;
                 Control<TextBox>("History").Text = File.ReadAllText(history);
@@ -152,6 +158,11 @@ internal static partial class Desktop
     static void Highlight(string id, bool active)
     {
         ButtonNamed(id).Background = active ? Theme.Brush("SelectedFill") : Brushes.Transparent;
+        if (SystemParameters.HighContrast)
+        {
+            ButtonNamed(id).BorderBrush = SystemColors.WindowTextBrush;
+            ButtonNamed(id).BorderThickness = active ? new Thickness(2) : new Thickness(0);
+        }
     }
 
     static void Tab(int p)
@@ -160,6 +171,8 @@ internal static partial class Desktop
             return;
         Control<StackPanel>("SetupPage").Visibility = Visibility.Collapsed;
         bool changed = page != p;
+        if (changed && page is >= 0 and < 8)
+            pagePositions[page] = Control<ScrollViewer>("Scroll").VerticalOffset;
         if (changed && page == 4)
         {
             tiles.Clear();
@@ -186,7 +199,7 @@ internal static partial class Desktop
                 bool active = (p == 3 ? 4 : p) == i;
                 Highlight(tabs[i], active);
                 var nav = ButtonNamed(tabs[i]);
-                nav.Foreground = active ? System.Windows.Media.Brushes.White : Theme.Brush("Muted");
+                nav.Foreground = active ? Theme.Brush("Accent") : Theme.Brush("Muted");
                 System.Windows.Automation.AutomationProperties.SetItemStatus(
                     nav,
                     active ? L("Current page", "Текуща страница") : ""
@@ -210,7 +223,7 @@ internal static partial class Desktop
         );
         if (changed)
         {
-            Control<ScrollViewer>("Scroll").ScrollToTop();
+            Control<ScrollViewer>("Scroll").ScrollToVerticalOffset(pagePositions[p]);
             EnterPage(Control<FrameworkElement>(names[p]));
         }
         if (p == 4)
@@ -247,8 +260,11 @@ internal static partial class Desktop
             var summary = Control<TextBlock>("Summary");
             Control<TextBlock>("RecentTitle").Visibility = summary.Visibility =
                 string.IsNullOrWhiteSpace(summary.Text) ? Visibility.Collapsed : Visibility.Visible;
-            Safe(() => Text("Comparison", SessionComparison()));
-            ShowLog(showIssues);
+            Safe(LoadComparisons);
+            if (showSessions)
+                ShowSessions();
+            else
+                ShowLog(showIssues);
         }
         if (p == 5)
         {
@@ -273,6 +289,22 @@ internal static partial class Desktop
         });
     }
 
+    static string LocalReason(Title title)
+    {
+        string reason = CurrentReading.Reason(title);
+        if (!bulgarian)
+            return reason;
+        if (reason.StartsWith("GPU temperature is ", StringComparison.Ordinal))
+            return $"Температура на GPU {data.Temp} °C";
+        if (reason.StartsWith("GPU load is already", StringComparison.Ordinal))
+            return $"Натоварването на GPU вече е {CurrentReading.GPU}%";
+        if (reason.StartsWith("CPU load is already", StringComparison.Ordinal))
+            return $"Натоварването на CPU вече е {CurrentReading.CPU}%";
+        if (reason.StartsWith("Only ", StringComparison.Ordinal))
+            return $"Само {CurrentReading.Free:0.0} GiB свободна видеопамет";
+        return Translate(reason);
+    }
+
     static string ExplainCap(bool locked, int tier)
     {
         if (locked)
@@ -292,7 +324,7 @@ internal static partial class Desktop
             return "Adjusted from recent frame samples";
         if (!policy.Protect && tier == 0)
             return "Work protection disabled";
-        return data.Reason(selected);
+        return LocalReason(selected);
     }
 
     static void Refresh()
@@ -304,7 +336,7 @@ internal static partial class Desktop
         if (page == 0)
         {
             mainRanks.Paint(data.Detail);
-            PaintDials(overviewDials);
+            PaintReadings();
         }
         if (page == 1 && DateTime.UtcNow >= nextMonitorRead)
             ReadDisplays();
@@ -313,18 +345,8 @@ internal static partial class Desktop
             Control<FrameworkElement>(row).Visibility = playing
                 ? Visibility.Collapsed
                 : Visibility.Visible;
-        Control<Border>("Poster").Height = playing ? 140 : 212;
         var m = data;
         int tier = overrideMode < 0 ? settings[selected.ID].Tier(m, selected) : overrideMode;
-        Text("VRAM", m.VramAvailable ? m.Free.ToString("0.0") + " GiB" : "—");
-        Text("GPU", m.Valid ? m.GPU + "%" : "—");
-        Text(
-            "CPU",
-            samples.Count < 2 ? "…"
-                : m.CpuAvailable ? m.CPU + "%"
-                : "—"
-        );
-        Text("Editors", m.Detail.Processes.Summary(3));
         var state = CurrentState;
         Text(
             "Live",
@@ -382,7 +404,7 @@ internal static partial class Desktop
             Text("Cap", "—");
             Text("Mode", "Monitoring only");
             Text("CapLabel", "EXTERNAL GAME");
-            Text("Why", "No launch limit applied by KVO STAVA.");
+            Text("Why", "No launch limit applied by WHAT NOW.");
             Text("Method", "Your selected profile will be available after this game closes.");
         }
         if (state == PlayState.Recovery)
@@ -415,17 +437,17 @@ internal static partial class Desktop
             PlayState.Playing => "Settings will restore when the game closes",
             _ => "Cancel pending launch and restore",
         };
-        Text(
-            "Details",
-            $"RAM free   {(m.RamAvailable ? $"{m.Ram:0.0} GiB" : "—")}     ·     {GpuDetails(m)}\n"
-                + (recoveryError ?? status)
-        );
+        if (page == 0)
+            PaintLaunchDetails(state);
+        Text("Details", recoveryError ?? "");
+        Control<TextBlock>("Details").Visibility =
+            recoveryError == null ? Visibility.Collapsed : Visibility.Visible;
         if (DateTime.UtcNow > noticeTill)
             Text(
                 "Note",
                 SessionMessage(state) != "" ? WidgetSessionDetails(state)
                     : page == 1 ? status
-                    : "KVO STAVA   ·   "
+                    : "WHAT NOW   ·   "
                         + (
                             !brightness.Profiles.Any(p => p.Enabled) ? "Displays unmanaged"
                             : paused ? "Display schedule paused"
@@ -443,7 +465,7 @@ internal static partial class Desktop
                 MessageBox.Show(
                     dashboard,
                     question,
-                    "KVO STAVA",
+                    "WHAT NOW",
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Question
                 ) == MessageBoxResult.Yes
@@ -463,6 +485,7 @@ internal static partial class Desktop
             "BuildVersion",
             $"v{typeof(Desktop).Assembly.GetName().Version.ToString(3)} · Martin Stankov"
         );
+        Text("AboutBuild", Control<TextBlock>("BuildVersion").Text);
         Wire("ReadDisplays", () =>
         {
             if (!PeriodDirty() || ResolveEdits())

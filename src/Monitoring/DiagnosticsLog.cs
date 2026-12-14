@@ -309,6 +309,53 @@ internal static class DiagnosticsLog
         }
     }
 
+    internal static string CsvHeader => "TimeUtc," + string.Join(",", ExportNumericFields);
+
+    internal static string[] Snapshot(
+        bool csv,
+        DateTimeOffset? since,
+        System.Threading.CancellationToken cancellation = default
+    )
+    {
+        var sources = new[] { "previous.jsonl", "current.jsonl" }.Select(name =>
+            Path.Combine(Folder, name)
+        );
+        var rows = new System.Collections.Generic.List<string>();
+        foreach (string source in sources)
+        {
+            FileStream input;
+            try
+            {
+                input = new FileStream(
+                    source,
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.ReadWrite | FileShare.Delete
+                );
+            }
+            catch (FileNotFoundException)
+            {
+                continue;
+            }
+            catch (DirectoryNotFoundException)
+            {
+                continue;
+            }
+            using var reader = new StreamReader(input);
+            if (input.Length > 5 * 1024 * 1024)
+                throw new IOException("Sensor file exceeds the expected size.");
+            while (reader.ReadLine() is { } line)
+            {
+                cancellation.ThrowIfCancellationRequested();
+                if (Redact(line, csv, since) is not { } sanitized)
+                    continue;
+                rows.Add(sanitized);
+            }
+        }
+
+        return rows.ToArray();
+    }
+
     internal static int Export(string destination, bool csv, DateTimeOffset? since, bool replace)
     {
         var sources = new[] { "previous.jsonl", "current.jsonl" }
@@ -324,45 +371,16 @@ internal static class DiagnosticsLog
             )
         )
             throw new IOException("Choose a destination outside the active sensor logs.");
+        var rows = Snapshot(csv, since);
         return SafeSave.Write(
             destination,
             output =>
             {
                 if (csv)
-                    output.WriteLine("TimeUtc," + string.Join(",", ExportNumericFields));
-                int count = 0;
-                foreach (string source in sources)
-                {
-                    FileStream input;
-                    try
-                    {
-                        input = new FileStream(
-                            source,
-                            FileMode.Open,
-                            FileAccess.Read,
-                            FileShare.ReadWrite | FileShare.Delete
-                        );
-                    }
-                    catch (FileNotFoundException)
-                    {
-                        continue;
-                    }
-                    catch (DirectoryNotFoundException)
-                    {
-                        continue;
-                    }
-                    using var reader = new StreamReader(input);
-                    if (input.Length > 5 * 1024 * 1024)
-                        throw new IOException("Sensor file exceeds the expected size.");
-                    while (reader.ReadLine() is { } line)
-                    {
-                        if (Redact(line, csv, since) is not { } sanitized)
-                            continue;
-                        output.WriteLine(sanitized);
-                        count++;
-                    }
-                }
-                return count;
+                    output.WriteLine(CsvHeader);
+                foreach (var row in rows)
+                    output.WriteLine(row);
+                return rows.Length;
             },
             replace
         );

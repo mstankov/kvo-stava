@@ -9,6 +9,7 @@ internal static partial class Desktop
 {
     static int sessionCap;
     static bool sessionAuto;
+    static Timing widgetTiming;
     static string sessionKey,
         frameLine = "No frame sample yet",
         advice = "";
@@ -37,6 +38,7 @@ internal static partial class Desktop
 
     static void BeginMetrics()
     {
+        widgetTiming = null;
         owner = tracked;
         var preferences = settings[owner.ID];
         if (launchContextTitle != owner.ID)
@@ -55,6 +57,7 @@ internal static partial class Desktop
 
     static void ClearMetrics()
     {
+        widgetTiming = null;
         owner = null;
         queued = false;
         sessionKey = null;
@@ -88,7 +91,7 @@ internal static partial class Desktop
             nextNotice = DateTime.UtcNow.AddMinutes(5);
             Log(owner.Name + " · " + msg);
             if (alerts && !testing)
-                tray.ShowBalloonTip(4000, "KVO STAVA · " + owner.Name, msg, FormsIcon());
+                tray.ShowBalloonTip(4000, "WHAT NOW · " + owner.Name, msg, FormsIcon());
         }
     }
 
@@ -107,6 +110,7 @@ internal static partial class Desktop
             {
                 var (m, source, primary) =
                     task.Status == TaskStatus.RanToCompletion ? task.Result : (null, null, false);
+                widgetTiming = m?.Reliable == true ? m : null;
                 frameLine =
                     task.IsFaulted ? task.Exception.GetBaseException().Message
                     : m == null ? "No usable frames in this sample"
@@ -208,11 +212,13 @@ internal static partial class Desktop
             Coach("Development load eased. No mid-game driver changes.", false);
         if (!policy.Measure)
         {
+            widgetTiming = null;
             frameLine = "Frame sampling off";
             return;
         }
         if (FrameSource == null)
         {
+            widgetTiming = null;
             frameLine = "Frame sampling unavailable on this PC";
             return;
         }
@@ -236,6 +242,7 @@ internal static partial class Desktop
             return;
         queued = false;
         activeKey = sessionKey;
+        widgetTiming = null;
         frameLine = "Sampling 10 seconds…";
         capture = Task.Run(() =>
         {

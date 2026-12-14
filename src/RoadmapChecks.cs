@@ -53,6 +53,12 @@ internal static partial class Desktop
                 .Contains("preview"),
             "compare public previews, skip drafts"
         );
+        check(
+            ReleasesPage == "https://github.com/mstankov/what-now/releases"
+                && ReleasesApi
+                    == "https://api.github.com/repos/mstankov/what-now/releases?per_page=10",
+            "release browser and update checker target WHAT NOW"
+        );
         var oldLanguage = bulgarian;
         bulgarian = true;
         LocalizeChrome();

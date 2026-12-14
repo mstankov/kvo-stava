@@ -14,6 +14,35 @@ internal static partial class Desktop
 {
     static DateTime nextMonitorRead;
     static bool readingDisplays;
+    static int displayRevision;
+
+    static string ScheduleSummary()
+    {
+        if (!brightness.Profiles.Any(p => p.Enabled))
+            return L(
+                "Select Set up next to a compatible monitor.",
+                "Изберете настройване за съвместим монитор."
+            );
+        if (paused)
+            return L(
+                "Paused at current levels · Select Automatic to resume",
+                "Пауза · Изберете Автоматично за продължаване"
+            );
+        if (displayIssue.Length > 0)
+            return displayIssue;
+        if (manual.Length > 0)
+            return L(
+                "Holding " + manual + " until you switch back to Automatic",
+                "Задържане на " + Translate(manual) + " до връщане на Автоматично"
+            );
+        var now = DateTime.Now;
+        int n = Period(now.Hour * 60 + now.Minute, out var label, out _);
+        var next = Row((n + 1) % 4);
+        return L(
+            $"Automatic · {label} now · {next[1]} starts at {next[0]}",
+            $"Автоматично · {Translate(label)} · {Translate(next[1])} от {next[0]}"
+        );
+    }
 
     static void ShowPrimary()
     {
@@ -55,6 +84,7 @@ internal static partial class Desktop
         if (readingDisplays)
             return;
         readingDisplays = true;
+        var revision = displayRevision;
         var refresh = ButtonNamed("ReadDisplays");
         refresh.IsEnabled = false;
         try
@@ -64,6 +94,8 @@ internal static partial class Desktop
             var levels = testing
                 ? screens.Select(ReadLevel).ToArray()
                 : await Task.Run(() => screens.Select(ReadLevel).ToArray());
+            if (revision != displayRevision || page != 1)
+                return;
             var host = Control<UniformGrid>("MonitorCards");
             host.Children.Clear();
             host.Columns = Math.Clamp(screens.Count, 1, 3);
@@ -101,15 +133,20 @@ internal static partial class Desktop
                     Theme.Brush("Secondary"),
                     true
                 );
-                Line(screen.model, 15, Brushes.White, true);
+                Line(screen.model, 16, Theme.Brush("TextBrush"), true);
                 Line(
                     $"{screen.Width} × {screen.Height}"
                         + (screen.RefreshHz > 0 ? $"   ·   {screen.RefreshHz} Hz" : ""),
                     12,
-                    Brushes.LightSteelBlue
+                    Theme.Brush("Muted")
                 );
                 Line(
-                    levels[i],
+                    screen.HDR ? L("SDR white level", "Бяло за SDR") : L("Brightness", "Яркост"),
+                    13,
+                    Theme.Brush("Muted")
+                );
+                Line(
+                    Translate(levels[i]),
                     levels[i].Contains("unavailable", StringComparison.OrdinalIgnoreCase) ? 14 : 20,
                     Theme.Brush("Accent"),
                     true
@@ -133,7 +170,7 @@ internal static partial class Desktop
                                 )
                         )
                         + (screen.HDR ? " nits" : "%");
-                Line(target, 12, Brushes.LightSteelBlue);
+                Line(Translate(target), 13, Theme.Brush("Muted"));
                 if (screen.CanManage)
                 {
                     var jump = new Button
@@ -141,8 +178,8 @@ internal static partial class Desktop
                         Content =
                             profile?.Enabled == true
                                 ? L("Edit schedule", "График")
-                                : L("Find setup", "Настройване"),
-                        Height = 28,
+                                : L("Set up", "Настройване"),
+                        Height = 34,
                         FontSize = 13,
                         Margin = new Thickness(0, 7, 0, 0),
                     };
@@ -150,14 +187,20 @@ internal static partial class Desktop
                     {
                         var match = Control<StackPanel>("DisplayRows")
                             .Children.OfType<DockPanel>()
-                            .FirstOrDefault(row => Equals(row.Tag, screen.device));
+                            .FirstOrDefault(row => Equals(row.Tag, (screen.Identity, screen.HDR)));
                         if (match == null)
                         {
                             Notify("Display changed. Refresh the list.");
                             return;
                         }
                         match.BringIntoView();
-                        match.Children.OfType<Button>().FirstOrDefault()?.Focus();
+                        if (
+                            profile?.Enabled == true
+                            && sliders.TryGetValue(profile, out var slider)
+                        )
+                            slider.Focus();
+                        else
+                            match.Children.OfType<Button>().FirstOrDefault()?.Focus();
                         Fade(match);
                     };
                     content.Children.Add(jump);
@@ -177,7 +220,13 @@ internal static partial class Desktop
             }
             if (screens.Count == 0)
                 host.Children.Add(
-                    new TextBlock { Text = "No active displays reported. Try Refresh." }
+                    new TextBlock
+                    {
+                        Text = L(
+                            "No active displays reported. Try Refresh.",
+                            "Няма открити дисплеи. Опреснете."
+                        ),
+                    }
                 );
         }
         catch (Exception error)
@@ -189,7 +238,8 @@ internal static partial class Desktop
         {
             readingDisplays = false;
             refresh.IsEnabled = true;
-            nextMonitorRead = DateTime.UtcNow.AddSeconds(15);
+            nextMonitorRead =
+                revision == displayRevision ? DateTime.UtcNow.AddSeconds(15) : DateTime.MinValue;
         }
     }
 }

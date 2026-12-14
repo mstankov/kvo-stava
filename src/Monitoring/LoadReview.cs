@@ -138,6 +138,7 @@ internal sealed class LoadReview
         history.Count > 0 && (now - last).TotalSeconds is >= 0 and <= 12;
 
     internal DateTime Last => last;
+    internal ReviewMeasurement LatestReading => measurements.LastOrDefault();
 
     internal bool MeterFresh(DateTime now) =>
         measurements.Count > 0 && (now - measurements.Last().Time).TotalSeconds is >= 0 and <= 6;

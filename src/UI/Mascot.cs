@@ -12,12 +12,21 @@ namespace KvoStava;
 
 internal static class Mascot
 {
-    static readonly string[] files = ["calm", "wonder", "stress", "blown"];
-    public static readonly string[] States = ["Calm", "Curious", "Under load", "Mind blown"];
+    static readonly string[] files = ["light", "moderate", "high", "heavy"];
+    public static readonly string[] States =
+    [
+        "Light load",
+        "Moderate load",
+        "High load",
+        "Heavy load",
+    ];
     static readonly Dictionary<int, Icon> icons = new();
     static readonly Dictionary<int, BitmapImage> pictures = new();
 
-    public static readonly string[] Names =
+    public static readonly string[] Names = ["Mint", "Ocean", "Violet", "Amber", "Rose"];
+
+    // Preserve previous theme selections without rewriting the profile at startup.
+    static readonly string[] legacyNames =
     [
         "Gamer",
         "Sweaty gamer",
@@ -25,7 +34,14 @@ internal static class Mascot
         "Silver fox",
         "Goth gamer",
     ];
-    static readonly string[] prefixes = ["", "sweaty-", "violet-", "fox-", "goth-"];
+
+    internal static int ThemeIndex(string name)
+    {
+        int index = Array.IndexOf(Names, name);
+        return index >= 0 ? index : Math.Max(0, Array.IndexOf(legacyNames, name));
+    }
+
+    static readonly string[] prefixes = ["mint-", "ocean-", "violet-", "amber-", "rose-"];
     public static int Selected { get; set; }
 
     static Stream Resource(int index, string extension) =>
@@ -106,7 +122,7 @@ internal static partial class Desktop
         if (previous >= 0 && previous != level && repeat < 2 && issue.Severity < 3)
             return;
         Text("LoadReason", reason);
-        tray.Text = "KVO STAVA · " + Translate(Mascot.States[level]) + " · " + reason;
+        tray.Text = "WHAT NOW · " + Translate(Mascot.States[level]) + " · " + reason;
         if (previous == level)
             return;
         previous = level;

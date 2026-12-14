@@ -88,6 +88,24 @@ internal static partial class Desktop
                 extension = true;
             }
             check(extension, "reject misleading file extension");
+            var frozen = PrepareRows(ExportKind.Csv, since, null);
+            check(
+                frozen.Length == 1 && Coverage(ExportKind.Csv, frozen).Contains("2030-01-01 02:00"),
+                "sensor preview count and UTC coverage"
+            );
+            File.AppendAllText(
+                file,
+                """{"Time":"2030-01-02T00:00:00Z","CpuPercent":88}""" + Environment.NewLine
+            );
+            check(
+                SaveExport(ExportKind.Csv, path, since, true, null, frozen) == 1
+                    && File.ReadAllLines(path).Length == 2,
+                "export uses the preview snapshot after a new sample"
+            );
+            check(
+                PrepareRows(ExportKind.Json, since, null).Length == 2,
+                "fresh preview reads new samples"
+            );
             var window = CreateExportWindow(ExportKind.Csv);
             window.WindowStartupLocation = WindowStartupLocation.Manual;
             window.Left = -9000;

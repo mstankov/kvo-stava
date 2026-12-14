@@ -1,7 +1,7 @@
 <Window
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-  Title="KVO STAVA · Desktop widget"
+  Title="WHAT NOW · Desktop widget"
   Width="368"
   Height="432"
   MinWidth="318"
@@ -9,7 +9,7 @@
   MaxWidth="900"
   MaxHeight="950"
   Background="Transparent"
-  Foreground="#F2F4FE"
+  Foreground="{DynamicResource TextBrush}"
   WindowStyle="None"
   AllowsTransparency="True"
   ResizeMode="NoResize"
@@ -26,16 +26,22 @@
       <Setter Property="Control.Template">
         <Setter.Value>
           <ControlTemplate>
-            <Border BorderBrush="{DynamicResource Accent}" BorderThickness="1" CornerRadius="7" />
+            <Border BorderBrush="#111419" BorderThickness="2" CornerRadius="8">
+              <Border
+                BorderBrush="{DynamicResource TextBrush}"
+                BorderThickness="2"
+                CornerRadius="6"
+              />
+            </Border>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
     </Style>
     <Style x:Key="WidgetMenuSurface" TargetType="ContextMenu">
       <Setter Property="Background" Value="{DynamicResource Rail}" />
-      <Setter Property="Foreground" Value="#F2F4FE" />
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
       <Setter Property="FontFamily" Value="Segoe UI" />
-      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontSize" Value="14" />
       <Setter Property="MinWidth" Value="216" />
       <Setter Property="Template">
         <Setter.Value>
@@ -56,8 +62,8 @@
       </Setter>
     </Style>
     <Style x:Key="WidgetMenuItem" TargetType="MenuItem">
-      <Setter Property="Foreground" Value="#F2F4FE" />
-      <Setter Property="Height" Value="27" />
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="Height" Value="30" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="MenuItem">
@@ -91,7 +97,7 @@
                 <Setter TargetName="Check" Property="Visibility" Value="Visible" />
               </Trigger>
               <Trigger Property="IsEnabled" Value="False">
-                <Setter Property="Foreground" Value="#919CB0" />
+                <Setter Property="Foreground" Value="{DynamicResource Muted}" />
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -100,8 +106,8 @@
     </Style>
     <Style TargetType="Button">
       <Setter Property="Background" Value="{DynamicResource ControlFill}" />
-      <Setter Property="Foreground" Value="#E2E9F7" />
-      <Setter Property="Height" Value="28" />
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="Height" Value="30" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="Cursor" Value="Hand" />
@@ -137,7 +143,7 @@
       </Setter>
     </Style>
     <Style TargetType="ListBoxItem">
-      <Setter Property="Foreground" Value="#F6F7FF" />
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
       <Setter Property="FocusVisualStyle" Value="{StaticResource WidgetFocus}" />
       <Setter Property="Template">
         <Setter.Value>
@@ -166,25 +172,22 @@
       </Setter>
     </Style>
     <Style x:Key="MetricCard" TargetType="Border">
-      <Setter Property="Background" Value="{DynamicResource Surface}" />
-      <Setter Property="BorderBrush" Value="#26495E78" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="9" />
-      <Setter Property="Padding" Value="2,6" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="1,0,1,5" />
       <Setter Property="Margin" Value="2,0" />
     </Style>
     <Style x:Key="MetricLabel" TargetType="TextBlock">
-      <Setter Property="FontSize" Value="10" />
+      <Setter Property="FontSize" Value="12" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="HorizontalAlignment" Value="Center" />
     </Style>
     <Style x:Key="MetricValue" TargetType="TextBlock">
-      <Setter Property="FontSize" Value="17" />
+      <Setter Property="FontSize" Value="21" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="HorizontalAlignment" Value="Center" />
     </Style>
     <Style x:Key="TrendKey" TargetType="TextBlock">
-      <Setter Property="FontSize" Value="10" />
+      <Setter Property="FontSize" Value="12" />
       <Setter Property="Margin" Value="0,0,9,0" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
@@ -192,11 +195,13 @@
   <Border
     Name="Shell"
     CornerRadius="15"
-    Background="{DynamicResource CanvasBrush}"
-    BorderBrush="#4C607D"
+    Background="Transparent"
+    BorderBrush="#4C5662"
     BorderThickness="1"
   >
     <Grid>
+      <Border Name="ShellFill" Background="{DynamicResource Surface}" CornerRadius="14" />
+      <Border Name="Scrim" Background="#111419" Opacity="0" CornerRadius="14" />
       <Border
         Name="WidgetGlow"
         VerticalAlignment="Top"
@@ -212,107 +217,142 @@
           <RowDefinition Height="*" />
           <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <DockPanel Name="Header" Margin="1,0,1,6" LastChildFill="True">
-          <Button
-            Name="WidgetMenu"
-            TabIndex="3"
-            DockPanel.Dock="Right"
-            Background="Transparent"
-            Width="30"
-            AutomationProperties.Name="Widget menu"
-            ToolTip="Widget menu"
-          >
-            <TextBlock Text="&#xE712;" FontFamily="Segoe MDL2 Assets" FontSize="16" />
-          </Button>
-          <Button
-            Name="Fold"
-            TabIndex="2"
-            DockPanel.Dock="Right"
-            Background="Transparent"
-            Width="28"
-            Margin="0,0,2,0"
-            AutomationProperties.Name="Compact or expand widget"
-          />
-          <Button
-            Name="WAvatar"
-            TabIndex="0"
-            DockPanel.Dock="Left"
-            Width="31"
-            Height="29"
-            Margin="0,0,5,0"
-            Background="Transparent"
-            AutomationProperties.Name="Choose mascot"
-            ToolTip="Choose mascot"
-          >
-            <Image Name="TinyMascot" Width="29" Height="29" />
-          </Button>
-          <Grid
-            Name="Grab"
-            Background="Transparent"
-            Cursor="SizeAll"
-            ToolTip="Drag to move · Double-click to compact or expand"
-          >
-            <DockPanel Name="WidgetIdentity">
-              <TextBlock
-                Text="KVO STAVA"
-                DockPanel.Dock="Left"
-                Margin="0,0,7,0"
-                FontWeight="SemiBold"
-                VerticalAlignment="Center"
-                FontSize="12"
-              />
-              <TextBlock
-                Name="ThinStatus"
-                TextTrimming="CharacterEllipsis"
-                HorizontalAlignment="Right"
-                VerticalAlignment="Center"
-                Foreground="#BDC9DE"
-                FontSize="11"
-                Margin="0,0,4,0"
-                Visibility="Collapsed"
-              />
-            </DockPanel>
+        <StackPanel>
+          <DockPanel Name="Header" Margin="1,0,1,6" LastChildFill="True">
             <Button
-              Name="WidgetIssue"
-              TabIndex="1"
-              Height="27"
-              Padding="6,0"
-              HorizontalContentAlignment="Stretch"
-              Margin="0,0,14,0"
-              Visibility="Collapsed"
+              Name="WidgetMenu"
+              TabIndex="3"
+              DockPanel.Dock="Right"
+              Background="Transparent"
+              Width="30"
+              AutomationProperties.Name="Widget menu"
+              ToolTip="Widget menu"
             >
-              <DockPanel>
+              <TextBlock Text="&#xE712;" FontFamily="Segoe MDL2 Assets" FontSize="16" />
+            </Button>
+            <Button
+              Name="Fold"
+              TabIndex="2"
+              DockPanel.Dock="Right"
+              Background="Transparent"
+              Width="30"
+              Margin="0,0,2,0"
+              AutomationProperties.Name="Compact or expand widget"
+            />
+            <Button
+              Name="WAvatar"
+              TabIndex="0"
+              DockPanel.Dock="Left"
+              Width="31"
+              Height="29"
+              Margin="0,0,5,0"
+              Background="Transparent"
+              AutomationProperties.Name="Choose mascot"
+              ToolTip="Choose mascot"
+            >
+              <Image
+                Name="TinyMascot"
+                RenderOptions.BitmapScalingMode="HighQuality"
+                Width="29"
+                Height="29"
+              />
+            </Button>
+            <Grid
+              Name="Grab"
+              Background="Transparent"
+              Cursor="SizeAll"
+              ToolTip="Drag to move · Double-click to compact or expand"
+            >
+              <DockPanel Name="WidgetIdentity">
                 <TextBlock
-                  Name="IssueCount"
                   DockPanel.Dock="Right"
-                  Margin="7,0,0,0"
-                  VerticalAlignment="Center"
-                />
-                <TextBlock
-                  Name="IssueGlyph"
-                  DockPanel.Dock="Left"
-                  Margin="0,0,6,0"
-                  VerticalAlignment="Center"
-                />
-                <TextBlock
-                  Name="IssueShort"
-                  VerticalAlignment="Center"
-                  FontSize="12"
+                  Name="ThinStatus"
                   TextTrimming="CharacterEllipsis"
+                  HorizontalAlignment="Right"
+                  VerticalAlignment="Center"
+                  Foreground="{DynamicResource Muted}"
+                  FontSize="13"
+                  Margin="0,0,4,0"
+                  Visibility="Collapsed"
+                />
+                <TextBlock
+                  Name="WidgetBrand"
+                  Text="WHAT NOW"
+                  TextTrimming="CharacterEllipsis"
+                  Margin="0,0,7,0"
+                  FontWeight="SemiBold"
+                  VerticalAlignment="Center"
+                  FontSize="15"
                 />
               </DockPanel>
-            </Button>
-            <TextBlock
-              Name="IssueDrag"
-              Text="⠿"
-              HorizontalAlignment="Right"
-              VerticalAlignment="Center"
-              Margin="0,0,3,0"
-              Foreground="#AABBD4"
-              Visibility="Collapsed"
-            />
-          </Grid>
-        </DockPanel>
+              <Button
+                Name="WidgetIssue"
+                TabIndex="1"
+                Height="30"
+                Padding="6,0"
+                HorizontalContentAlignment="Stretch"
+                Margin="0,0,14,0"
+                Visibility="Collapsed"
+              >
+                <DockPanel>
+                  <TextBlock
+                    Name="IssueCount"
+                    DockPanel.Dock="Right"
+                    Margin="7,0,0,0"
+                    VerticalAlignment="Center"
+                  />
+                  <TextBlock
+                    Name="IssueGlyph"
+                    DockPanel.Dock="Left"
+                    Margin="0,0,6,0"
+                    VerticalAlignment="Center"
+                  />
+                  <TextBlock
+                    Name="IssueShort"
+                    VerticalAlignment="Center"
+                    FontSize="12"
+                    TextTrimming="CharacterEllipsis"
+                  />
+                </DockPanel>
+              </Button>
+              <TextBlock
+                Name="IssueDrag"
+                Text="⠿"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Center"
+                Margin="0,0,3,0"
+                Foreground="{DynamicResource Muted}"
+                Visibility="Collapsed"
+              />
+            </Grid>
+          </DockPanel>
+          <UniformGrid Name="FrameStats" Rows="1" Margin="4,0,4,5" Visibility="Collapsed">
+            <StackPanel>
+              <TextBlock Text="FPS" FontSize="13" /><TextBlock
+                Name="MeasuredFps"
+                Foreground="{DynamicResource Gpu}"
+                FontSize="38"
+                FontWeight="SemiBold"
+              />
+            </StackPanel>
+            <StackPanel>
+              <TextBlock Name="LowLabel" Text="1% low" FontSize="13" /><TextBlock
+                Name="MeasuredLow"
+                FontSize="24"
+                FontWeight="SemiBold"
+                Margin="0,10,0,0"
+              />
+            </StackPanel>
+            <StackPanel>
+              <TextBlock Text="P99 · ms" FontSize="13" /><TextBlock
+                Name="MeasuredP99"
+                FontSize="24"
+                FontWeight="SemiBold"
+                Margin="0,10,0,0"
+              />
+            </StackPanel>
+          </UniformGrid>
+        </StackPanel>
         <Grid Grid.Row="1" Name="Readings" Margin="-2,0,-2,6">
           <Border
             Style="{StaticResource MetricCard}"
@@ -320,20 +360,13 @@
             ToolTip="Graphics engine utilization"
           >
             <StackPanel>
-              <Border
-                Name="SmallDial0"
-                Width="23"
-                Height="23"
-                Margin="0,0,0,2"
-                IsHitTestVisible="False"
-              />
               <TextBlock
                 Name="GpuLabel"
                 Text="GPU"
                 Style="{StaticResource MetricLabel}"
-                Foreground="{DynamicResource Accent}"
+                Foreground="{DynamicResource Gpu}"
               />
-              <Viewbox StretchDirection="DownOnly">
+              <Viewbox Margin="2,0" StretchDirection="DownOnly">
                 <TextBlock Name="WG" Style="{StaticResource MetricValue}" />
               </Viewbox>
             </StackPanel>
@@ -344,20 +377,13 @@
             ToolTip="Processor utilization"
           >
             <StackPanel>
-              <Border
-                Name="SmallDial1"
-                Width="23"
-                Height="23"
-                Margin="0,0,0,2"
-                IsHitTestVisible="False"
-              />
               <TextBlock
                 Name="CpuLabel"
                 Text="CPU"
                 Style="{StaticResource MetricLabel}"
-                Foreground="{DynamicResource Secondary}"
+                Foreground="{DynamicResource Cpu}"
               />
-              <Viewbox StretchDirection="DownOnly">
+              <Viewbox Margin="2,0" StretchDirection="DownOnly">
                 <TextBlock Name="WC" Style="{StaticResource MetricValue}" />
               </Viewbox>
             </StackPanel>
@@ -365,47 +391,29 @@
           <Border
             Style="{StaticResource MetricCard}"
             Name="Metric2"
-            ToolTip="Free dedicated graphics memory"
+            ToolTip="Used dedicated graphics memory"
           >
             <StackPanel>
-              <Border
-                Name="SmallDial2"
-                Width="23"
-                Height="23"
-                Margin="0,0,0,2"
-                IsHitTestVisible="False"
-              />
               <TextBlock
                 Name="VramLabel"
-                Text="VRAM FREE"
+                Text="VRAM used"
                 Style="{StaticResource MetricLabel}"
-                Foreground="#F5DEB3"
+                Foreground="{DynamicResource Vram}"
               />
-              <Viewbox StretchDirection="DownOnly">
+              <Viewbox Margin="2,0" StretchDirection="DownOnly">
                 <TextBlock Name="WM" Style="{StaticResource MetricValue}" />
               </Viewbox>
             </StackPanel>
           </Border>
-          <Border
-            Style="{StaticResource MetricCard}"
-            Name="Metric3"
-            ToolTip="Available system memory"
-          >
+          <Border Style="{StaticResource MetricCard}" Name="Metric3" ToolTip="Used system memory">
             <StackPanel>
-              <Border
-                Name="SmallDial3"
-                Width="23"
-                Height="23"
-                Margin="0,0,0,2"
-                IsHitTestVisible="False"
-              />
               <TextBlock
                 Name="RamLabel"
-                Text="RAM FREE"
+                Text="RAM used"
                 Style="{StaticResource MetricLabel}"
-                Foreground="#9BD0F6"
+                Foreground="{DynamicResource Ram}"
               />
-              <Viewbox StretchDirection="DownOnly">
+              <Viewbox Margin="2,0" StretchDirection="DownOnly">
                 <TextBlock Name="WR" Style="{StaticResource MetricValue}" />
               </Viewbox>
             </StackPanel>
@@ -415,16 +423,16 @@
           <Button
             Name="WidgetReview"
             Content="Review"
-            Height="23"
-            FontSize="11"
+            Height="30"
+            FontSize="13"
             Margin="0,0,4,0"
             Padding="7,0"
             DockPanel.Dock="Right"
           />
           <Button
             Name="ThermalAction"
-            Height="23"
-            FontSize="11"
+            Height="30"
+            FontSize="13"
             Margin="0,0,4,0"
             Padding="4,0"
             DockPanel.Dock="Right"
@@ -432,29 +440,29 @@
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
               <TextBlock
                 Name="ThermalBadge"
-                FontSize="11"
+                FontSize="13"
                 Margin="0,0,4,0"
                 FontWeight="SemiBold"
                 VerticalAlignment="Center"
                 Visibility="Collapsed"
               />
-              <TextBlock Name="Thermal" VerticalAlignment="Center" FontSize="11" />
+              <TextBlock Name="Thermal" VerticalAlignment="Center" FontSize="13" />
             </StackPanel>
           </Button>
           <TextBlock
             Name="Work"
             VerticalAlignment="Center"
-            Foreground="#BDC9DE"
+            Foreground="{DynamicResource Muted}"
             TextTrimming="CharacterEllipsis"
-            FontSize="11"
+            FontSize="13"
           />
         </DockPanel>
         <Border
           Grid.Row="3"
           Name="MonitorPanel"
-          Background="{DynamicResource Rail}"
+          Background="Transparent"
           CornerRadius="9"
-          Padding="4,3,4,2"
+          Padding="1,0,1,0"
           ClipToBounds="True"
         >
           <Grid>
@@ -463,7 +471,7 @@
               <RowDefinition Height="Auto" />
               <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <UniformGrid Name="RankTabs" Rows="1" Margin="0,0,0,2" />
+            <UniformGrid Name="RankTabs" Rows="1" Columns="6" Margin="0,0,0,2" />
             <ContentControl
               Grid.Row="1"
               Name="WidgetRanks"
@@ -479,24 +487,24 @@
               Visibility="Collapsed"
             >
               <DockPanel>
-                <DockPanel DockPanel.Dock="Top" Height="16" Margin="6,0,2,0">
+                <DockPanel DockPanel.Dock="Top" Height="20" Margin="6,0,2,0">
                   <TextBlock
                     Name="TrendLabel"
                     Text="Recent load"
                     Style="{StaticResource TrendKey}"
                     DockPanel.Dock="Left"
-                    Foreground="#BAC8DF"
+                    Foreground="{DynamicResource Muted}"
                   />
                   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                     <TextBlock
-                      Text="CPU"
+                      Text="┄ CPU"
                       Style="{StaticResource TrendKey}"
-                      Foreground="{DynamicResource Secondary}"
+                      Foreground="{DynamicResource Cpu}"
                     />
                     <TextBlock
-                      Text="GPU"
+                      Text="━ GPU"
                       Style="{StaticResource TrendKey}"
-                      Foreground="{DynamicResource Accent}"
+                      Foreground="{DynamicResource Gpu}"
                     />
                   </StackPanel>
                 </DockPanel>
@@ -508,13 +516,14 @@
                   <Border Height="1" Background="#40566F" />
                   <Polyline
                     Name="LineC"
-                    Stroke="{DynamicResource Secondary}"
+                    Stroke="{DynamicResource Cpu}"
+                    StrokeDashArray="4,3"
                     StrokeThickness="1.5"
                     StrokeLineJoin="Round"
                   />
                   <Polyline
                     Name="LineG"
-                    Stroke="{DynamicResource Accent}"
+                    Stroke="{DynamicResource Gpu}"
                     StrokeThickness="1.7"
                     StrokeLineJoin="Round"
                   />
@@ -528,8 +537,10 @@
           Name="ContextCard"
           Background="{DynamicResource Surface}"
           CornerRadius="10"
-          Margin="0,6,0,1"
-          Padding="8,6"
+          Margin="0,4,0,0"
+          BorderBrush="{DynamicResource Rule}"
+          BorderThickness="0,1,0,0"
+          Padding="4,4"
         >
           <StackPanel Name="Controls">
             <DockPanel Name="PlayingHeader" Margin="0,0,0,2" Visibility="Collapsed">
@@ -537,8 +548,8 @@
                 Name="OpenOverview"
                 Content="Dashboard"
                 DockPanel.Dock="Right"
-                Height="24"
-                FontSize="11"
+                Height="30"
+                FontSize="13"
                 Padding="7,0"
                 Margin="6,0,0,0"
               />
@@ -552,16 +563,17 @@
             </DockPanel>
             <TextBlock
               Name="Predict"
-              FontSize="12"
+              FontSize="14"
+              FontWeight="SemiBold"
               Foreground="{DynamicResource Accent}"
               Margin="0,2,0,1"
               TextTrimming="CharacterEllipsis"
             />
             <TextBlock
               Name="WNote"
-              FontSize="11"
-              Foreground="#BAC7DD"
-              MaxHeight="31"
+              FontSize="13"
+              Foreground="{DynamicResource Muted}"
+              MaxHeight="36"
               TextWrapping="Wrap"
               TextTrimming="CharacterEllipsis"
             />
@@ -579,7 +591,7 @@
                 Height="29"
                 Content="Smart Launch"
                 Background="{DynamicResource Accent}"
-                Foreground="#102127"
+                Foreground="{DynamicResource Ink}"
               />
             </DockPanel>
           </StackPanel>

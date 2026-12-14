@@ -140,7 +140,7 @@ internal sealed class Report
         }
     }
 
-    SessionFrames[] Measurements() =>
+    internal SessionFrames[] Measurements() =>
         File.Exists(comparisonPath)
             ? File.ReadLines(comparisonPath)
                 .Reverse()

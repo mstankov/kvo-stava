@@ -1,16 +1,16 @@
 <Window
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-  Title="KVO STAVA · App protection"
-  Width="470"
+  Title="WHAT NOW · App protection"
+  Width="520"
   Height="475"
   MinWidth="400"
   MinHeight="330"
   ShowInTaskbar="False"
   WindowStartupLocation="CenterOwner"
   Background="{DynamicResource CanvasBrush}"
-  Foreground="#F1F4FC"
+  Foreground="{DynamicResource TextBrush}"
   FontFamily="Segoe UI"
-  FontSize="13"
+  FontSize="14"
 >
   <Border Background="{DynamicResource CanvasBrush}" Padding="20">
     <Grid>
@@ -23,14 +23,19 @@
         <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
       <TextBlock FontWeight="SemiBold" FontSize="22" Text="App protection" />
-      <TextBlock Grid.Row="1" Margin="0,6,0,10" Foreground="#DDE5F3" TextWrapping="Wrap">
+      <TextBlock
+        Grid.Row="1"
+        Margin="0,6,0,10"
+        Foreground="{DynamicResource TextBrush}"
+        TextWrapping="Wrap"
+      >
         Review can show protected apps' resource use. It skips close requests for them.
       </TextBlock>
       <Label
         Grid.Row="2"
         Content="One executable name per line"
         Target="{Binding ElementName=ProtectedNames}"
-        Foreground="#F1F4FC"
+        Foreground="{DynamicResource TextBrush}"
         Padding="0,0,0,5"
       />
       <TextBox
@@ -38,9 +43,9 @@
         Name="ProtectedNames"
         AutomationProperties.Name="Protected executable names"
         Background="{DynamicResource Surface}"
-        Foreground="#F1F4FC"
+        Foreground="{DynamicResource TextBrush}"
         BorderBrush="{DynamicResource ControlFill}"
-        CaretBrush="#F1F4FC"
+        CaretBrush="{DynamicResource TextBrush}"
         Padding="8,6"
         AcceptsReturn="True"
         TextWrapping="NoWrap"

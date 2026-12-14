@@ -1,4 +1,4 @@
-# KVO STAVA 1.0 scope and experience review
+# WHAT NOW 1.0 scope and experience review
 
 13 December 2026 · Local Windows build 1.0.0.0
 

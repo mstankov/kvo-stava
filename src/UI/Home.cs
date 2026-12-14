@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Linq;
+using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
@@ -83,7 +84,7 @@ internal static partial class Desktop
             return new(
                 L("Limited VRAM for this game", "Ограничена видеопамет"),
                 Readiness(game, meter)
-                    + VideoMemoryContext(meter.Detail.Processes, DateTime.UtcNow),
+                    + VideoMemoryContext(meter.Detail.Processes, DateTime.UtcNow, meter.Capacity),
                 Destination.VideoMemory
             );
         if (!meter.Valid || !meter.VramAvailable)
@@ -91,13 +92,19 @@ internal static partial class Desktop
         return new("Before you play", Readiness(game, meter), Destination.Health);
     }
 
-    static string VideoMemoryContext(ProcessSnapshot snapshot, DateTime now)
+    static string VideoMemoryContext(ProcessSnapshot snapshot, DateTime now, double capacityGiB)
     {
         if (snapshot == null || (now - snapshot.Time).TotalSeconds is < 0 or > 12)
             return "";
         var top = snapshot.Background.Where(g => g.Vram >= 256).MaxBy(g => g.Vram);
         if (top == null)
             return "";
+        // Grouped allocations may overlap or span adapters. Never equate them to freeable capacity.
+        if (top.Vram > capacityGiB * 1024)
+            return L(
+                $" Check {top.Label} · Allocations across GPUs can overlap.",
+                $" Проверете {top.Label} · Заделената памет за всички GPU може да се припокрива."
+            );
         return L(
             $" Largest background allocation · {top.Label} {top.Vram / 1024:0.0} GiB across GPUs.",
             $" Най-много заделена памет във фонов режим · {top.Label} {top.Vram / 1024:0.0} GiB общо за всички GPU."
@@ -105,8 +112,21 @@ internal static partial class Desktop
     }
 
     static string Readiness(Title game, Meter meter) =>
-        !meter.VramAvailable ? "Dedicated VRAM headroom is unknown. Check available sensors."
-        : !meter.Valid ? "GPU use is unavailable. The launch estimate has limited data."
+        !meter.VramAvailable
+            ? L(
+                "Dedicated VRAM headroom is unknown. Check available sensors.",
+                "Няма данни за свободната видеопамет. Проверете сензорите."
+            )
+        : game.Need > 0 && meter.Free < game.Need
+            ? L(
+                $"{meter.Free:0.0} GiB free · About {game.Need} GiB estimated · {game.Need - meter.Free:0.0} GiB short.",
+                $"Свободни {meter.Free:0.0} GiB · Приблизително {game.Need} GiB нужни · Недостиг {game.Need - meter.Free:0.0} GiB."
+            )
+        : !meter.Valid
+            ? L(
+                "GPU use is unavailable. The launch estimate has limited data.",
+                "Липсват данни за натоварването на GPU. Прогнозата е ограничена."
+            )
         : game.Need <= 0
             ? L(
                 $"{meter.Free:0.0} GiB VRAM free · No game estimate available.",
@@ -122,15 +142,7 @@ internal static partial class Desktop
         if (page == 6)
         {
             PaintIssues();
-            for (int i = 0; i < review.Resources.Length; i++)
-            {
-                var resource = review.Resources[i];
-                Text($"Value{i}", resource.Reading);
-                Text($"Reading{i}", resource.State);
-                Control<TextBlock>($"Reading{i}").Foreground = resource.Active
-                    ? Brushes.PeachPuff
-                    : Theme.Brush("Secondary");
-            }
+            PaintReadings();
             Text("Support", HardwareSummary.Describe(samples.LastOrDefault() ?? data));
         }
         if (page != 0)
@@ -139,7 +151,7 @@ internal static partial class Desktop
             CurrentState,
             FreshCooling()?.Warning,
             review,
-            data,
+            CurrentReading,
             tracked ?? running ?? selected
         );
         var issue = ActiveIssue();
@@ -168,7 +180,12 @@ internal static partial class Desktop
                 ? L("SYSTEM ADVISOR", "СИСТЕМЕН СЪВЕТНИК")
                 : IssueLabel(issue.Severity).ToUpperInvariant()
         );
-        Control<TextBlock>("SignalLevel").Foreground = IssueBrush(issue.Severity);
+        var level = Control<TextBlock>("SignalLevel");
+        level.Visibility = issue.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        var isFitWarning = info.Target == Destination.VideoMemory;
+        var accent = isFitWarning ? Theme.Brush("Advisory") : IssueBrush(issue.Severity);
+        level.Foreground = accent;
+        Control<TextBlock>("SignalTitle").Foreground = accent;
         Text("SignalTitle", info.Title);
         if (changed)
         {
@@ -183,9 +200,10 @@ internal static partial class Desktop
         }
         Text("SignalDetail", info.Detail);
         var icon = Control<TextBlock>("SignalIcon");
-        icon.Text = info.Warning ? "\uE7BA" : "\uE9D9";
-        icon.Foreground = IssueBrush(issue.Severity);
+        icon.Text = info.Warning || isFitWarning ? "\uE7BA" : "\uE9D9";
+        icon.Foreground = accent;
         var action = ButtonNamed("SignalAction");
+        action.Foreground = accent;
         action.CommandParameter = info.Target;
         action.Content =
             issue.Count > 0
@@ -202,17 +220,16 @@ internal static partial class Desktop
                 )
                 : info.Target switch
                 {
-                    Destination.VideoMemory => L("View VRAM", "Видеопамет"),
+                    Destination.VideoMemory => L("View VRAM usage", "Заета видеопамет"),
                     Destination.Review => L("Review apps", "Приложения"),
                     Destination.Library => L("Find games", "Игри"),
                     Destination.Activity => L("History", "История"),
                     _ => L("Health", "Диагностика"),
                 };
-        Control<Border>("Signal").BorderBrush = IssueBrush(issue.Severity);
-        ButtonNamed("ReviewLoad").Visibility =
-            info.Target is Destination.Review or Destination.VideoMemory || issue.Count > 0
-                ? System.Windows.Visibility.Collapsed
-                : System.Windows.Visibility.Visible;
+        var signal = Control<Border>("Signal");
+        signal.BorderBrush = accent;
+        signal.Background =
+            isFitWarning && !SystemParameters.HighContrast ? fitBackground : Theme.Brush("Rail");
         if (issue.Severity >= 3)
             Control<Border>("Signal")
                 .BeginAnimation(System.Windows.UIElement.OpacityProperty, null);
@@ -220,8 +237,102 @@ internal static partial class Desktop
             Fade(Control<Border>("Signal"));
     }
 
+    static readonly SolidColorBrush fitBackground = new(Color.FromRgb(40, 35, 30));
+
+    static void PaintLaunchDetails(PlayState state)
+    {
+        Text("AppsTitle", L("Background apps", "Фонови приложения"));
+        Text(
+            "LaunchHeading",
+            state switch
+            {
+                PlayState.Empty => L("Games", "Игри"),
+                PlayState.Ready => L("Next launch", "Следващо стартиране"),
+                PlayState.Recovery => L("Restore pending", "Предстои възстановяване"),
+                _ => L("Current session", "Текуща сесия"),
+            }
+        );
+        var policy = settings[selected.ID];
+        if (state == PlayState.Ready)
+        {
+            Text(
+                "CapLabel",
+                LauncherOnly(selected)
+                    ? L("Suggested only", "Само предложение")
+                    : L("Proposed cap", "Предложен лимит")
+            );
+            Text(
+                "Mode",
+                overrideMode < 0
+                    ? L(
+                        $"{Policy.Name(policy.Intent)} profile",
+                        $"Профил „{Translate(Policy.Name(policy.Intent))}“"
+                    )
+                    : L(
+                        $"One launch · {Meter.Names[overrideMode]}",
+                        $"Еднократно · {Translate(Meter.Names[overrideMode])}"
+                    )
+            );
+            if (!LauncherOnly(selected))
+                Text(
+                    "Method",
+                    selected.FileMode
+                        ? L(
+                            "Temporary game settings · Restores after exit",
+                            "Временни настройки на играта · Възстановяване след изход"
+                        )
+                        : L(
+                            "Temporary NVIDIA limit · 30 FPS in background · Restores after exit",
+                            "Временен лимит на NVIDIA · 30 FPS на заден план · Възстановяване след изход"
+                        )
+                );
+        }
+        if (state == PlayState.Playing)
+        {
+            Text("CapLabel", L("Active cap", "Активен лимит"));
+            Text("Mode", L("Restores after exit", "Възстановяване след изход"));
+            if (widgetTiming != null)
+                Text("Why", L("Measured · ", "Измерени · ") + frameLine);
+        }
+        Control<TextBlock>("Why").Visibility =
+            state == PlayState.Ready
+            && overrideMode < 0
+            && !policy.Eco
+            && !LauncherOnly(selected)
+            && data.Valid
+            && CurrentReading.VramAvailable
+            && CurrentReading.Free < selected.Need
+                ? Visibility.Collapsed
+                : Visibility.Visible;
+        ButtonNamed("Configure").IsEnabled = selected.Installed && state == PlayState.Ready;
+        Control<TextBlock>("GameName").ToolTip = Control<TextBlock>("GameName").Text;
+    }
+
+    static void FitLaunchPanel()
+    {
+        var width = Control<StackPanel>("Play").ActualWidth;
+        var compact = dashboard.ActualHeight < 700;
+        bool showArt = width >= (bulgarian ? 885 : 790) && !SystemParameters.HighContrast;
+        var details = Control<StackPanel>("LaunchDetails");
+        details.Margin = compact ? new Thickness(14, 8, 14, 6) : new Thickness(22, 16, 22, 12);
+        details.MaxWidth = Math.Max(1, width * (showArt ? .65 : 1) - 2 * details.Margin.Left - 2);
+        Control<Border>("Poster").Visibility = showArt ? Visibility.Visible : Visibility.Collapsed;
+        Control<Border>("Signal").Padding = compact
+            ? new Thickness(14, 7, 14, 7)
+            : new Thickness(20, 12, 20, 12);
+        Control<TextBlock>("GameName").FontSize = compact ? 21 : 25;
+    }
+
     static void BindHome()
     {
+        Control<StackPanel>("Play").SizeChanged += (_, _) => FitLaunchPanel();
+        dashboard.SizeChanged += (_, _) => FitLaunchPanel();
+        var tilesPanel = Control<System.Windows.Controls.Primitives.UniformGrid>("Tiles");
+        tilesPanel.SizeChanged += (_, _) =>
+            tilesPanel.Columns = Math.Clamp((int)(tilesPanel.ActualWidth / 248), 1, 4);
+        var presets = Control<System.Windows.Controls.Primitives.UniformGrid>("Presets");
+        presets.SizeChanged += (_, _) =>
+            presets.Columns = Math.Clamp((int)(presets.ActualWidth / 192), 1, 3);
         Wire("HealthReview", () => OpenReview(dashboard));
         Wire("SignalAction", () =>
         {
@@ -314,9 +425,14 @@ internal static partial class Desktop
             now
         );
         check(
-            VideoMemoryContext(processData, now).Contains("Unity")
-                && VideoMemoryContext(processData, now.AddSeconds(14)) == "",
+            VideoMemoryContext(processData, now, 8).Contains("Unity")
+                && VideoMemoryContext(processData, now.AddSeconds(14), 8) == "",
             "exclude system processes and stale VRAM context"
+        );
+        var overlap = VideoMemoryContext(processData, now, .1);
+        check(
+            overlap.Contains("Unity") && !overlap.Contains("GiB"),
+            "cross-adapter totals above capacity do not imply recoverable VRAM"
         );
         var low = new Meter
         {
@@ -330,6 +446,50 @@ internal static partial class Desktop
                 == Destination.VideoMemory,
             "estimated shortfall leads to VRAM ranking without pressure"
         );
+        var shortfall = Readiness(profiled, low);
+        check(
+            shortfall.Contains($"{profiled.Need - low.Free:0.0}")
+                && !TileReadiness(profiled, low).Contains($"{low.Free:0.0}"),
+            "fit warning states deficit and cards do not repeat system free memory"
+        );
+        var scan = Catalog.ScanDetached();
+        check(
+            !ReferenceEquals(scan[0], Title.Known[0]) && scan[0].ID == Title.Known[0].ID,
+            "background game scan uses isolated definitions"
+        );
+        scan[0].Installed = Title.Known[0].Installed;
+        var reconciled = ReconcileKnown([scan[0]]);
+        check(
+            ReferenceEquals(reconciled[0], Title.Known[0]),
+            "rescanning preserves recovery identity"
+        );
+        var fileGame = Title.Known.Single(t => t.ID == "2694490");
+        var policy = new Policy(fileGame) { Dynamic = true, Min = 45 };
+        var preview = LimitSummary(fileGame, policy, 90);
+        check(
+            preview.Contains("90 FPS") && preview.Contains("30 FPS") && preview.Contains("45 FPS"),
+            "confirmation includes foreground background and dynamic limits"
+        );
+        var consent = BuildLaunchConfirmation(fileGame, policy, 90);
+        consent.ShowActivated = false;
+        consent.WindowStartupLocation = WindowStartupLocation.Manual;
+        consent.Left = consent.Top = -9000;
+        try
+        {
+            consent.Show();
+            CaptureWindow(consent, "LaunchConsent");
+            var actions = (WrapPanel)((DockPanel)((Border)consent.Content).Child).Children[0];
+            check(
+                ((Button)actions.Children[0]).IsDefault
+                    && ((Button)actions.Children[0]).IsCancel
+                    && !((Button)actions.Children[1]).IsDefault,
+                "launch consent defaults to cancellation"
+            );
+        }
+        finally
+        {
+            consent.Close();
+        }
         var incident = new SystemIncident(DateTimeOffset.Now, "Driver error", false);
         var row = new IncidentReading(
             incident.Time.AddSeconds(-5),

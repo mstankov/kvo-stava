@@ -13,6 +13,11 @@ namespace KvoStava;
 
 internal static partial class Desktop
 {
+    const string GitHubRepository = "mstankov/what-now";
+    const string ReleasesPage = "https://github.com/" + GitHubRepository + "/releases";
+    const string ReleasesApi =
+        "https://api.github.com/repos/" + GitHubRepository + "/releases?per_page=10";
+
     static bool preferBudget,
         initialBudget;
     static bool showIssues,
@@ -43,14 +48,14 @@ internal static partial class Desktop
     {
         if (preferBudget != initialBudget)
             return L(
-                "Restart KVO STAVA to apply this preference.",
-                "Рестартирайте KVO STAVA, за да приложите избора."
+                "Restart WHAT NOW to apply this preference.",
+                "Рестартирайте WHAT NOW, за да приложите избора."
             );
         if (!ResidentBudget.Active)
             return L("Windows manages physical memory.", "Windows управлява физическата памет.");
         return L(
-            "Uses less physical RAM. If switching views feels slow, turn this off and restart KVO STAVA.",
-            "Използва по-малко RAM. Ако изгледите се сменят бавно, изключете и рестартирайте KVO STAVA."
+            "Uses less physical RAM. If switching views feels slow, turn this off and restart WHAT NOW.",
+            "Използва по-малко RAM. Ако изгледите се сменят бавно, изключете и рестартирайте WHAT NOW."
         );
     }
 
@@ -115,31 +120,14 @@ internal static partial class Desktop
                 );
             UpdateShell();
         });
+        Wire("Runs", ShowSessions);
+        Control<ComboBox>("NewerRun").SelectionChanged += (_, _) => DescribeComparison();
+        Control<ComboBox>("OlderRun").SelectionChanged += (_, _) => DescribeComparison();
         Wire("SessionLog", () => ShowLog(false));
         Wire("IssueLog", () => ShowLog(true));
         Wire("Releases", () =>
-            Process.Start(
-                new ProcessStartInfo("https://github.com/mstankov/kvo-stava/releases")
-                {
-                    UseShellExecute = true,
-                }
-            )
+            Process.Start(new ProcessStartInfo(ReleasesPage) { UseShellExecute = true })
         );
-        for (int i = 0; i < 4; i++)
-        {
-            var stack = new StackPanel();
-            stack.Children.Add(
-                new TextBlock
-                {
-                    Text = review.Resources[i].Name,
-                    Foreground = Theme.Brush(i == 0 ? "Secondary" : "Accent"),
-                    FontWeight = FontWeights.SemiBold,
-                }
-            );
-            stack.Children.Add(new TextBlock { FontSize = 19, FontWeight = FontWeights.SemiBold });
-            stack.Children.Add(new TextBlock { FontSize = 13 });
-            Control<UniformGrid>("MonitorValues").Children.Add(stack);
-        }
     }
 
     static void LocalizeChrome()
@@ -147,6 +135,7 @@ internal static partial class Desktop
         dashboard.Language = System.Windows.Markup.XmlLanguage.GetLanguage(L("en-US", "bg-BG"));
         LocalizeDashboard();
         MarkAvatar();
+        LayoutRail();
         foreach (var id in tabs)
         {
             var button = ButtonNamed(id);
@@ -194,11 +183,8 @@ internal static partial class Desktop
         PaintUpdateStatus();
         try
         {
-            using var request = new HttpRequestMessage(
-                HttpMethod.Get,
-                "https://api.github.com/repos/mstankov/kvo-stava/releases?per_page=10"
-            );
-            request.Headers.UserAgent.ParseAdd("KvoStava/1.0");
+            using var request = new HttpRequestMessage(HttpMethod.Get, ReleasesApi);
+            request.Headers.UserAgent.ParseAdd("WhatNow/1.0");
             using var response = await updateClient.SendAsync(request);
             response.EnsureSuccessStatusCode();
             string content = await response.Content.ReadAsStringAsync();
@@ -235,6 +221,11 @@ internal static partial class Desktop
 
     static void ShowLog(bool issues)
     {
+        showSessions = false;
+        Highlight("Runs", false);
+        Control<TextBlock>("RecentTitle").Visibility = Control<TextBlock>("Summary").Visibility =
+            Visibility.Collapsed;
+        Control<TextBox>("History").Visibility = Visibility.Visible;
         showIssues = issues;
         Highlight("IssueLog", issues);
         Highlight("SessionLog", !issues);
@@ -282,18 +273,7 @@ internal static partial class Desktop
         if (page != 7)
             return;
         PaintExtraMonitor();
-        for (int i = 0; i < 4; i++)
-        {
-            var resource = review.Resources[i];
-            var stack = (StackPanel)Control<UniformGrid>("MonitorValues").Children[i];
-            ((TextBlock)stack.Children[1]).Text = resource.Reading;
-            var state = (TextBlock)stack.Children[2];
-            state.Text =
-                resource.Active && bulgarian
-                    ? resource.State.Replace("High", "Високо", StringComparison.Ordinal)
-                    : Translate(resource.State);
-            state.Foreground = resource.Active ? Brushes.Khaki : Brushes.LightSteelBlue;
-        }
+        PaintReadings();
         Text("MonitorSource", HardwareSummary.Describe(samples.LastOrDefault() ?? data));
         Plot();
     }

@@ -39,11 +39,11 @@ internal static partial class Desktop
         for (int i = 0; i < 4; i++)
         {
             var r = Row(i);
-            ButtonNamed("Slot" + i).Content = r[1] + "   " + r[0];
+            ButtonNamed("Slot" + i).Content = Translate(r[1]) + "   " + r[0];
             Highlight("Slot" + i, slot == i);
         }
         var row = Row(slot);
-        Text("SlotTitle", row[1] + " brightness");
+        Text("SlotTitle", L(row[1] + " brightness", "Яркост · " + Translate(row[1])));
         Control<TextBox>("StartTime").Text = row[0];
         RenderScreens();
     }
@@ -74,6 +74,22 @@ internal static partial class Desktop
         if (times.Distinct().Count() != 4 || !times.SequenceEqual(times.OrderBy(t => t)))
             throw new Exception("Keep the four start times in order, from morning to night.");
         a[slot] = times[slot].ToString(@"hh\:mm") + " " + row[1];
+        if (sliders.Count > 0)
+        {
+            var screens = DisplayInventory.Connected();
+            if (
+                sliders.Keys.Any(p =>
+                    screens.Count(s => s.Identity == p.Id) != 1
+                    || !screens.Any(s => s.Identity == p.Id && s.HDR == p.Hdr && s.CanManage)
+                )
+            )
+                throw new IOException(
+                    L(
+                        "The display changed. Reconnect it or discard this draft and refresh.",
+                        "Дисплеят се промени. Свържете го отново или отхвърлете промените и опреснете."
+                    )
+                );
+        }
         var original = sliders.Keys.ToDictionary(p => p, p => p.Levels[slot]);
         File.WriteAllLines(schedule + ".tmp", a);
         bool saved = false;

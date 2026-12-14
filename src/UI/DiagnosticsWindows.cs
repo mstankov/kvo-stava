@@ -38,7 +38,7 @@ internal static partial class Desktop
             : null;
         var window = new Window
         {
-            Title = title,
+            Title = Translate(title),
             Width = 740,
             Height = Math.Min(height, SystemParameters.WorkArea.Height),
             MinWidth = 390,
@@ -46,12 +46,15 @@ internal static partial class Desktop
             Owner = owner,
             ShowInTaskbar = owner == null,
             Icon = dashboard.Icon,
+            Background = Theme.Brush("CanvasBrush"),
+            Foreground = Theme.Brush("TextBrush"),
             FontSize = 14,
             WindowStartupLocation =
                 owner == null
                     ? WindowStartupLocation.CenterScreen
                     : WindowStartupLocation.CenterOwner,
         };
+        window.Resources[typeof(Button)] = dashboard.FindResource(typeof(Button));
         window.MaxWidth = Math.Max(window.MinWidth, SystemParameters.WorkArea.Width);
         window.Width = Math.Min(window.Width, window.MaxWidth);
         window.KeyDown += (_, e) =>
@@ -67,7 +70,7 @@ internal static partial class Desktop
     static TextBlock DiagnosticsText(string text, double size = 14) =>
         new()
         {
-            Text = text,
+            Text = Translate(text),
             FontSize = size,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 10),
@@ -77,7 +80,7 @@ internal static partial class Desktop
     {
         var button = new Button
         {
-            Content = label,
+            Content = Translate(label),
             MinHeight = 30,
             Padding = new Thickness(12, 4, 12, 4),
             Margin = new Thickness(0, 0, 8, 8),
@@ -120,6 +123,10 @@ internal static partial class Desktop
         DockDiagnostics(panel, buttons, Dock.Top);
         var events = new ListBox
         {
+            Background = Theme.Brush("Surface"),
+            Foreground = Theme.Brush("TextBrush"),
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(8),
             DisplayMemberPath = nameof(IncidentEntry.Label),
             MaxHeight = 180,
             MinHeight = 70,
@@ -132,6 +139,10 @@ internal static partial class Desktop
         DockDiagnostics(panel, note, Dock.Top);
         var readings = new ListBox
         {
+            Background = Theme.Brush("Surface"),
+            Foreground = Theme.Brush("TextBrush"),
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(8),
             DisplayMemberPath = nameof(IncidentSampleOption.Label),
             Visibility = Visibility.Collapsed,
             MinHeight = 65,
@@ -156,12 +167,19 @@ internal static partial class Desktop
         events.SelectionChanged += (_, _) =>
         {
             readings.ItemsSource = null;
+            readings.Visibility = Visibility.Collapsed;
             if (events.SelectedItem is not IncidentEntry entry)
                 return;
             note.Text =
                 entry.Before.Length == 0
-                    ? "No earlier sensor readings in the retained local log."
-                    : $"{entry.Before.Length} earlier readings · choose a sample to see the details";
+                    ? L(
+                        "No earlier readings. Enable local sensor history in Settings to collect future readings.",
+                        "Няма по-ранни данни. Включете локалната история в Настройки за бъдещи показания."
+                    )
+                    : L(
+                        $"{entry.Before.Length} earlier readings · choose a sample to see the details",
+                        $"{entry.Before.Length} по-ранни показания · изберете за подробности"
+                    );
             readings.Visibility =
                 entry.Before.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             readings.ItemsSource = entry
@@ -189,24 +207,42 @@ internal static partial class Desktop
         async Task Load()
         {
             refresh.IsEnabled = false;
-            note.Text = "Reading local events…";
-            var result = await Task.Run(IncidentHistory.Timeline);
-            if (timelineWindow != window)
-                return;
-            events.ItemsSource = result.Entries;
-            var pending = Array.FindIndex(result.Entries, x =>
-                pendingRestart != null
-                && x.Event.RecordId == pendingRestart.RecordId
-                && x.Event.Time == pendingRestart.Time
-            );
-            events.SelectedIndex = pending < 0 ? 0 : pending;
-            if (result.Note != null)
-                note.Text = result.Note;
-            refresh.IsEnabled = true;
-            if (result.Entries.Length > 0)
-                events.Focus();
-            else
-                refresh.Focus();
+            note.Text = L("Reading local events…", "Четене на събития…");
+            try
+            {
+                var result = await Task.Run(IncidentHistory.Timeline);
+                if (timelineWindow != window)
+                    return;
+                events.ItemsSource = result.Entries;
+                var pending = Array.FindIndex(result.Entries, x =>
+                    pendingRestart != null
+                    && x.Event.RecordId == pendingRestart.RecordId
+                    && x.Event.Time == pendingRestart.Time
+                );
+                events.SelectedIndex = pending < 0 ? 0 : pending;
+                if (result.Note != null)
+                    note.Text = result.Note;
+                refresh.IsEnabled = true;
+                if (result.Entries.Length > 0)
+                    events.Focus();
+                else
+                    refresh.Focus();
+            }
+            catch (Exception error)
+            {
+                if (timelineWindow == window)
+                {
+                    note.Text = L(
+                        "Event history unavailable. Refresh to retry.",
+                        "Няма достъп до историята. Опреснете отново."
+                    );
+                    System.Diagnostics.Trace.WriteLine(error.Message);
+                }
+            }
+            finally
+            {
+                refresh.IsEnabled = true;
+            }
         }
         refresh.Click += async (_, _) => await Load();
         window.Loaded += async (_, _) => await Load();
@@ -332,27 +368,49 @@ internal static partial class Desktop
             refresh.IsEnabled = false;
             results.Children.Clear();
             results.Children.Add(DiagnosticsText("Reading daily sensor summaries…"));
-            var trend = await Task.Run(() => DiagnosticsTrends.Read(DateTimeOffset.Now));
-            if (trendsWindow != window)
-                return;
-            results.Children.Clear();
-            if (trend.Length == 0)
-                results.Children.Add(
-                    DiagnosticsText(
-                        DiagnosticsLog.Enabled
-                            ? "Waiting for at least two sampled days with 20 readings each in both weeks."
-                            : "No comparable weeks in local history. Enable local sensor logging to start a baseline."
-                    )
-                );
-            foreach (var row in trend)
+            try
             {
-                var heading = DiagnosticsText(row.Label, 16);
-                heading.FontWeight = FontWeights.SemiBold;
-                heading.Margin = new Thickness(0, 8, 0, 4);
-                results.Children.Add(heading);
-                results.Children.Add(DiagnosticsText(row.Detail));
+                var trend = await Task.Run(() => DiagnosticsTrends.Read(DateTimeOffset.Now));
+                if (trendsWindow != window)
+                    return;
+                results.Children.Clear();
+                if (trend.Length == 0)
+                    results.Children.Add(
+                        DiagnosticsText(
+                            DiagnosticsLog.Enabled
+                                ? "Waiting for at least two sampled days with 20 readings each in both weeks."
+                                : "No comparable weeks in local history. Enable local sensor logging to start a baseline."
+                        )
+                    );
+                foreach (var row in trend)
+                {
+                    var heading = DiagnosticsText(row.Label, 16);
+                    heading.FontWeight = FontWeights.SemiBold;
+                    heading.Margin = new Thickness(0, 8, 0, 4);
+                    results.Children.Add(heading);
+                    results.Children.Add(DiagnosticsText(row.Detail));
+                }
             }
-            refresh.IsEnabled = true;
+            catch (Exception error)
+            {
+                if (trendsWindow == window)
+                {
+                    results.Children.Clear();
+                    results.Children.Add(
+                        DiagnosticsText(
+                            L(
+                                "Trends unavailable. Refresh to retry.",
+                                "Няма достъп до тенденциите. Опреснете отново."
+                            )
+                        )
+                    );
+                    System.Diagnostics.Trace.WriteLine(error.Message);
+                }
+            }
+            finally
+            {
+                refresh.IsEnabled = true;
+            }
         }
         refresh.Click += async (_, _) => await Load();
         window.Loaded += async (_, _) => await Load();

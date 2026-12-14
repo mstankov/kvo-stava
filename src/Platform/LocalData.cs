@@ -75,11 +75,11 @@ internal static class Entry
             if (!LocalData.Testing)
             {
                 string message = ready
-                    ? "KVO STAVA could not continue."
+                    ? "WHAT NOW could not continue."
                     : "Cannot use the settings folder. Check read and write access to "
                         + LocalData.Root
                         + ". Keep Pending.txt for recovery.";
-                System.Windows.MessageBox.Show(message + "\n\n" + cause.Message, "KVO STAVA");
+                System.Windows.MessageBox.Show(message + "\n\n" + cause.Message, "WHAT NOW");
             }
         }
     }

@@ -5,7 +5,6 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Media;
 
 namespace KvoStava;
 
@@ -21,6 +20,7 @@ internal static partial class Desktop
         var host = Control<StackPanel>("ExtraMonitor");
         var cards = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2 };
         host.Children.Add(cards);
+        host.SizeChanged += (_, _) => cards.Columns = host.ActualWidth < 640 ? 1 : 2;
         var system = ExtraMonitorCard(cards, L("CPU and memory", "CPU и памет"));
         extraCommit = ExtraMonitorText("", prominent: true);
         extraCpu = ExtraMonitorText("");
@@ -113,7 +113,7 @@ internal static partial class Desktop
         {
             Content = L("H_ost name or IP address", "Име на _хост или IP адрес"),
             Target = address,
-            Foreground = Brushes.LightSteelBlue,
+            Foreground = Theme.Brush("Muted"),
             Padding = new Thickness(0),
         };
         AutomationProperties.SetLabeledBy(address, addressLabel);
@@ -285,8 +285,8 @@ internal static partial class Desktop
         new()
         {
             Text = text,
-            Foreground = prominent ? Theme.Brush("Accent") : Brushes.LightSteelBlue,
-            FontSize = prominent ? 13 : 12,
+            Foreground = prominent ? Theme.Brush("Accent") : Theme.Brush("Muted"),
+            FontSize = prominent ? 16 : 14,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 3),
         };

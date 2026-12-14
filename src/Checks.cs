@@ -230,7 +230,7 @@ internal static partial class Desktop
         };
         Action<Button> click = b => b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         check(
-            RunningTitles.Read().Contains("KvoStava"),
+            RunningTitles.Read().Contains("WhatNow"),
             "fresh launch snapshot includes current process"
         );
         dashboard.Width = 910;
@@ -486,6 +486,29 @@ internal static partial class Desktop
         DiagnosticsLog.Enable(false);
         check(!DiagnosticsLog.Enabled, "stop sensor log");
         CheckCooling(check);
+        RunPresentationChecks(check);
+        CheckWorkspace(check);
+        check(
+            dashboard.Title.StartsWith("WHAT NOW", StringComparison.Ordinal)
+                && widget.Title.StartsWith("WHAT NOW", StringComparison.Ordinal),
+            "product title"
+        );
+        string[] oldThemes = ["Gamer", "Sweaty gamer", "Violet", "Silver fox", "Goth gamer"];
+        int priorTheme = Mascot.Selected;
+        for (int i = 0; i < 5; i++)
+        {
+            check(
+                Mascot.ThemeIndex(oldThemes[i]) == i && Mascot.ThemeIndex(Mascot.Names[i]) == i,
+                "theme preference compatibility"
+            );
+            Mascot.Selected = i;
+            for (int j = 0; j < 4; j++)
+                check(
+                    Mascot.IconFor(j).Width == 32 && Mascot.ImageFor(j).PixelWidth == 256,
+                    "avatar and tray resource"
+                );
+        }
+        Mascot.Selected = priorTheme;
         CheckHardwareHealth(check);
         CheckReview(check);
         var csv = Path.Combine(LocalData.Root, "present.csv");
@@ -497,6 +520,7 @@ internal static partial class Desktop
         }
         check(PresentMon.Parse(csv, 42)?.Fps == 100, "frame parse");
         check(PresentMon.Parse(csv, 43) == null, "frame PID filter");
+        CheckRedesign(check);
         File.WriteAllText(
             Path.Combine(LocalData.Root, "Test-result.txt"),
             count + " checks passed"

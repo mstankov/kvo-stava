@@ -26,6 +26,27 @@ internal static partial class Desktop
     static HashSet<string> favorites = new HashSet<string>();
     static Dictionary<string, ImageBrush> art = new Dictionary<string, ImageBrush>();
 
+    static void ChangeInterface(
+        bool nextMotion,
+        bool nextAlerts,
+        int nextLayout,
+        Action save = null
+    )
+    {
+        var previous = (motion, alerts, layout);
+        (motion, alerts, layout) = (nextMotion, nextAlerts, nextLayout);
+        try
+        {
+            (save ?? SaveUI)();
+        }
+        catch
+        {
+            (motion, alerts, layout) = previous;
+            UpdateShell();
+            throw;
+        }
+    }
+
     static void SaveUI()
     {
         if (!testing)
@@ -84,7 +105,7 @@ internal static partial class Desktop
         {
             var displayed = tracked ?? running ?? selected;
             Text("GameName", displayed.Name);
-            var brush = displayed.Installed ? Cover(displayed, false) : null;
+            var brush = displayed.Installed ? Cover(displayed, true) : null;
             Control<Border>("Poster").Background = brush ?? fallback;
             Text("Initial", brush == null ? Initials(displayed) : "");
             Text(
@@ -94,26 +115,16 @@ internal static partial class Desktop
                     : "NEXT LAUNCH CAP"
             );
             PaintHealth(ButtonNamed("PowerAction"), Control<TextBlock>("Power"), false);
-            Text("Memory", data.TotalRam > 0 ? data.Ram.ToString("0.0") + " GiB" : "—");
         }
         if (page == 1)
         {
             Highlight("Schedule", !paused && manual == "");
             Highlight("Pause", paused);
             Highlight("Hold", !paused && manual != "");
-            Text(
-                "ScheduleState",
-                !brightness.Profiles.Any(p => p.Enabled)
-                        ? "Select Set up next to a compatible monitor."
-                    : paused ? "Paused at current levels"
-                    : displayIssue != "" ? displayIssue
-                    : manual != "" ? "Holding " + manual + " until you switch back to Automatic"
-                    : "Automatic schedule" + (status == "" ? "" : "   ·   " + status)
-            );
+            Text("ScheduleState", ScheduleSummary());
         }
         if (page == 7)
         {
-            Text("Tasks", data.Detail.Processes.Summary(5));
             performanceRanks.Paint(data.Detail);
         }
         if (page != 5)
@@ -135,7 +146,7 @@ internal static partial class Desktop
             : "Connect PresentMon";
         SwitchState("VisibilityToggle", enabled);
         SwitchState("PinWidget", widget.Topmost);
-        ButtonNamed("SizeChoice").Content = WidgetView.ToString();
+        ButtonNamed("SizeChoice").Content = WidgetSizeLabel(WidgetView);
         SwitchState("Pass", pass);
         ButtonNamed("AlphaWidget").Content = opacity + "%";
         foreach (var n in new[] { "MoveWidget", "PinWidget", "SizeChoice", "AlphaWidget", "Pass" })
@@ -178,6 +189,21 @@ internal static partial class Desktop
             Unlock();
         else if (widget.IsVisible)
         {
+            if (
+                !testing
+                && MessageBox.Show(
+                    widget,
+                    L(
+                        "Pass clicks through the widget? To unlock, use Unlock widget in the dashboard or right-click WHAT NOW in the tray.",
+                        "Да се пропускат ли кликванията? Отключете уиджета от таблото или от менюто на WHAT NOW в системната област."
+                    ),
+                    "WHAT NOW",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question,
+                    MessageBoxResult.No
+                ) != MessageBoxResult.Yes
+            )
+                return;
             var handle = new WindowInteropHelper(widget).Handle;
             savedStyle = GetWindowLong(handle, -20);
             WidgetControl<Border>("WPicker").Visibility = Visibility.Collapsed;
@@ -188,7 +214,7 @@ internal static partial class Desktop
                 throw new IOException("Click-through is unavailable on this window.");
             }
             pass = true;
-            Notify("Clicks pass through. Right-click KVO STAVA in the tray to unlock.");
+            Notify("Clicks pass through. Right-click WHAT NOW in the tray to unlock.");
         }
         UpdateShell();
     }
@@ -260,6 +286,13 @@ internal static partial class Desktop
                 }
                 if (e.Key == Key.Escape)
                 {
+                    if (e.OriginalSource is ComboBox { IsDropDownOpen: true })
+                        return;
+                    if (page == 7 && mainHistory?.Pinned == true)
+                    {
+                        e.Handled = mainHistory.Move(Key.Escape);
+                        return;
+                    }
                     if (Control<StackPanel>("SetupPage").IsVisible)
                         Tab(0);
                     else if (page == 4 && Control<TextBox>("Search").Text != "")
@@ -291,20 +324,7 @@ internal static partial class Desktop
                 }
             });
         Control<TextBox>("Search").TextChanged += (s, e) => Safe(Library);
-        dashboard.SizeChanged += (_, e) =>
-        {
-            if (!e.HeightChanged)
-                return;
-            bool small = e.NewSize.Height < 700;
-            ButtonNamed("Avatar").Height = Control<Image>("Mascot").Height = small ? 58 : 86;
-            Control<Border>("GameSurface").Padding = small
-                ? new Thickness(17, 9, 17, 9)
-                : new Thickness(21, 15, 21, 15);
-            Control<Border>("Poster").Height = small ? 172 : 202;
-            Control<Border>("Signal").Padding = small
-                ? new Thickness(14, 7, 14, 7)
-                : new Thickness(16, 12, 16, 12);
-        };
+        BindRail();
         Control<Grid>("Plot").SizeChanged += (s, e) => Plot();
         Wire("Backend", () =>
         {
@@ -349,13 +369,11 @@ internal static partial class Desktop
         });
         Wire("Alerts", () =>
         {
-            alerts = !alerts;
-            SaveUI();
+            ChangeInterface(motion, !alerts, layout);
         });
         Wire("Motion", () =>
         {
-            motion = !motion;
-            SaveUI();
+            ChangeInterface(!motion, alerts, layout);
         });
         Wire("VisibilityToggle", () =>
         {
@@ -378,8 +396,7 @@ internal static partial class Desktop
             int j = i;
             Wire(new[] { "Adaptive", "Gaming", "WorkMode" }[j], () =>
             {
-                layout = j;
-                SaveUI();
+                ChangeInterface(motion, alerts, j);
                 PaintWidget();
             });
         }
@@ -390,9 +407,15 @@ internal static partial class Desktop
             BackColor = System.Drawing.SystemColors.Menu,
             ForeColor = System.Drawing.SystemColors.MenuText,
         };
+        var trayLabels = new List<(Forms.ToolStripItem Item, string Label)>();
         Action<string, Action> add = (label, action) =>
-            menu.Items.Add(label, null, (s, e) => Safe(action));
-        add("Open KVO STAVA", Show);
+            trayLabels.Add((menu.Items.Add(label, null, (s, e) => Safe(action)), label));
+        menu.Opening += (_, _) =>
+        {
+            foreach (var (item, label) in trayLabels)
+                item.Text = Translate(label);
+        };
+        add("Open WHAT NOW", Show);
         add("Show / unlock widget", () =>
         {
             Unlock();
@@ -435,11 +458,13 @@ internal static partial class Desktop
         });
         var record = new Forms.ToolStripMenuItem();
         menu.Opening += (_, _) =>
-            record.Text = DiagnosticsLog.Enabled
-                ? DiagnosticsLog.Error == null
-                    ? "Stop sensor logging"
-                    : "Sensor log error · Stop logging"
-                : "Start local sensor logging";
+            record.Text = Translate(
+                DiagnosticsLog.Enabled
+                    ? DiagnosticsLog.Error == null
+                        ? "Stop sensor logging"
+                        : "Sensor log error · Stop logging"
+                    : "Start local sensor logging"
+            );
         record.Click += (_, _) =>
             Safe(() =>
             {

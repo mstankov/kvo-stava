@@ -10,7 +10,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $Executable = (Resolve-Path -LiteralPath $Executable).Path
-if ([IO.Path]::GetFileName($Executable) -ine 'KvoStava.exe') { throw 'Expected KvoStava.exe.' }
+if ([IO.Path]::GetFileName($Executable) -ine 'WhatNow.exe') { throw 'Expected WhatNow.exe.' }
 if (!$TimestampUrl) { $TimestampUrl = 'http://timestamp.digicert.com' }
 $uri = [uri] $TimestampUrl
 if (!$uri.IsAbsoluteUri -or $uri.Scheme -notin 'http', 'https') {

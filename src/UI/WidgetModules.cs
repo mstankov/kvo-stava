@@ -34,8 +34,6 @@ internal static partial class Desktop
 
     static readonly string widgetModulesPath = Path.Combine(LocalData.Root, "WidgetModules.txt");
     static WidgetModuleOption[] widgetModules = DefaultWidgetModules();
-    static bool WidgetMetricsHaveDials =>
-        widgetModules.Any(m => m.Visible && m.Id <= WidgetModule.Ram);
 
     static WidgetModuleOption[] DefaultWidgetModules() =>
         Enum.GetValues<WidgetModule>()
@@ -50,8 +48,8 @@ internal static partial class Desktop
         {
             WidgetModule.Gpu => L("GPU utilization", "Натоварване на GPU"),
             WidgetModule.Cpu => L("CPU utilization", "Натоварване на CPU"),
-            WidgetModule.Vram => L("Free dedicated VRAM", "Свободна видеопамет"),
-            WidgetModule.Ram => L("Available RAM", "Налична RAM"),
+            WidgetModule.Vram => L("Dedicated VRAM used", "Заета видеопамет"),
+            WidgetModule.Ram => L("RAM used", "Заета RAM"),
             WidgetModule.Battery => L("Battery", "Батерия"),
             WidgetModule.Disk => L("Disk activity", "Дискова активност"),
             WidgetModule.Network => L("Network activity", "Мрежова активност"),
@@ -165,25 +163,21 @@ internal static partial class Desktop
             if (module.Id >= WidgetModule.Monitor)
                 break;
             var card = WidgetControl<Border>("Metric" + (int)module.Id);
-            if (module.Visible)
+            if (module.Visible && (!largeWidgetText || readings.Children.Count < 2))
                 readings.Children.Add(card);
         }
     }
 
-    static int WidgetReadingColumns => Math.Max(1, (int)((widget.Width - 18) / 74));
+    static int WidgetReadingColumns =>
+        Math.Max(1, (int)((widget.Width - 18) / (largeWidgetText ? 140 : 74)));
 
     static void FitWidgetContentHeight(WidgetPresentation view)
     {
         int count = WidgetControl<Grid>("Readings").Children.Count;
-        int extraRows = Math.Max(0, (count - 1) / WidgetReadingColumns);
-        double minimum = view switch
-        {
-            WidgetPresentation.Thin => ThinWidgetHeight + 40 * extraRows,
-            WidgetPresentation.Compact => CompactWidgetMinimum + 55 * extraRows,
-            _ => ExpandedWidgetMinimum + 75 * extraRows,
-        };
-        if (widget.Height < minimum)
-            widget.Height = minimum;
+        double minimum = WidgetMinimumFor(view, count, widget.Width, largeWidgetText);
+        fittedPresentation = view;
+        fittedHeight = Math.Max(widget.Height, minimum);
+        widget.Height = fittedHeight;
     }
 
     static void LayoutWidgetModules(WidgetPresentation view)

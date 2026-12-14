@@ -60,7 +60,9 @@ internal static partial class Desktop
                 Content = new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap },
                 IsChecked = value,
                 Margin = new Thickness(0, 8, 0, 8),
-                Foreground = Theme.Brush("Accent"),
+                Foreground = Theme.Brush("TextBrush"),
+                MinHeight = 32,
+                FontSize = 15,
             };
             System.Windows.Automation.AutomationProperties.SetName(box, label);
             box.Click += (_, _) => update(box.IsChecked == true);
@@ -85,30 +87,19 @@ internal static partial class Desktop
         );
         ButtonNamed("StepBack").IsEnabled = setupStep != 0;
         ButtonNamed("StepNext").Content =
-            setupStep == 3 ? L("Apply choices", "Приложи") : L("Continue", "Напред");
+            setupStep == 3 ? L("Apply choices", "Приложи")
+            : setupStep == 2 ? L("Review choices", "Преглед на избора")
+            : L("Continue", "Напред");
         switch (setupStep)
         {
             case 0:
                 Text(
                     "StepHint",
                     L(
-                        "KVO STAVA can monitor your system without changing any game or display settings.",
-                        "KVO STAVA следи натоварването, без да променя настройките на игрите или екраните."
+                        "WHAT NOW can monitor your system without changing any game or display settings.",
+                        "WHAT NOW следи натоварването, без да променя настройките на игрите или екраните."
                     )
                 );
-                Line(
-                    L(
-                        $"{Environment.ProcessorCount} logical processors",
-                        $"{Environment.ProcessorCount} логически процесора"
-                    )
-                        + "  ·  "
-                        + (
-                            data.RamAvailable
-                                ? $"{data.TotalRam:0.#} GiB RAM"
-                                : L("RAM unavailable", "Няма данни за RAM")
-                        )
-                );
-                Line(SetupHardware(data));
                 var screens = DisplayInventory.Connected().Count;
                 Line(
                     L(
@@ -117,10 +108,37 @@ internal static partial class Desktop
                     )
                 );
                 Line(
+                    data.Valid && data.CpuAvailable
+                        ? L("CPU and GPU monitoring available.", "Налични данни за CPU и GPU.")
+                        : L(
+                            "Some readings are still unavailable. You can continue setup.",
+                            "Все още няма данни за някои показатели. Можете да продължите настройването."
+                        )
+                );
+                var hardware =
                     L(
-                        "Missing counters stay blank. Additional sensors may need a compatible driver or provider.",
-                        "Липсващите данни остават празни. Някои сензори изискват съвместим драйвер."
+                        $"{Environment.ProcessorCount} logical processors",
+                        $"{Environment.ProcessorCount} логически процесора"
                     )
+                    + "  ·  "
+                    + (
+                        data.RamAvailable
+                            ? $"{data.TotalRam:0.#} GiB RAM"
+                            : L("RAM unavailable", "Няма данни за RAM")
+                    );
+                body.Children.Add(
+                    new Expander
+                    {
+                        Header = L("Hardware details", "Данни за хардуера"),
+                        Foreground = Theme.Brush("Accent"),
+                        Content = new TextBlock
+                        {
+                            Text = hardware + Environment.NewLine + SetupHardware(CurrentReading),
+                            Margin = new Thickness(0, 10, 0, 0),
+                            Foreground = Theme.Brush("Muted"),
+                            TextWrapping = TextWrapping.Wrap,
+                        },
+                    }
                 );
                 break;
             case 1:
@@ -186,9 +204,14 @@ internal static partial class Desktop
                 {
                     var radio = new RadioButton
                     {
-                        Content = option.Text,
+                        Content = new TextBlock
+                        {
+                            Text = option.Text,
+                            TextWrapping = TextWrapping.Wrap,
+                        },
                         GroupName = "Goal",
-                        Foreground = Theme.Brush("Accent"),
+                        Foreground = Theme.Brush("TextBrush"),
+                        MinHeight = 27,
                         IsChecked = setupGoal == option.Key,
                         Margin = new Thickness(0, 6, 0, 6),
                     };
@@ -211,8 +234,8 @@ internal static partial class Desktop
                 if (startState.HasValue)
                     Choice(
                         L(
-                            "Start KVO STAVA at Windows sign-in",
-                            "Стартирай KVO STAVA при вход в Windows"
+                            "Start WHAT NOW at Windows sign-in",
+                            "Стартирай WHAT NOW при вход в Windows"
                         ),
                         wantStartup,
                         v => wantStartup = v
@@ -254,24 +277,29 @@ internal static partial class Desktop
                         "Можете да промените избора си в „Настройки“."
                     )
                 );
+                string Change(bool before, bool after)
+                {
+                    string State(bool value) => value ? L("On", "Вкл.") : L("Off", "Изкл.");
+                    return before == after
+                        ? State(after) + L(" (unchanged)", " (без промяна)")
+                        : State(before) + " → " + State(after);
+                }
                 Line(
                     setupGoal == null
                         ? L("Game profiles unchanged", "Профилите остават без промяна")
-                        : L(
-                            $"{setupTitle.Name} · {Policy.Name(Enum.Parse<GameIntent>(setupGoal))} profile",
-                            $"{setupTitle.Name} · профил „{Translate(Policy.Name(Enum.Parse<GameIntent>(setupGoal)))}“"
-                        )
+                        : $"{setupTitle.Name} · {Translate(Policy.Name(settings[setupTitle.ID].Intent))} → {Translate(Policy.Name(Enum.Parse<GameIntent>(setupGoal)))}"
                 );
+                Line(L("Desktop widget", "Уиджет") + " · " + Change(enabled, wantWidget));
                 Line(
-                    bulgarian
-                        ? $"Уиджет {(wantWidget ? "вкл." : "изкл.")}    ·    Записи {(wantLogs ? "вкл." : "изкл.")}"
-                        : $"Widget {(wantWidget ? "on" : "off")}    ·    Local logs {(wantLogs ? "on" : "off")}"
+                    L("Sensor history", "История на сензорите")
+                        + " · "
+                        + Change(DiagnosticsLog.Enabled, wantLogs)
                 );
                 if (startState.HasValue)
                     Line(
-                        wantStartup
-                            ? L("Starts at sign-in", "Стартира при вход")
-                            : L("Manual startup", "Ръчно стартиране")
+                        L("Start at sign-in", "Стартиране при вход")
+                            + " · "
+                            + Change(startState.Value, wantStartup)
                     );
                 Line(
                     L(
@@ -362,6 +390,13 @@ internal static partial class Desktop
         if (errors.Count > 0)
         {
             var failed = string.Join(", ", errors);
+            Text(
+                "StepHint",
+                L(
+                    $"Could not apply {failed}. Retry or go back to change these options.",
+                    $"Грешка при прилагане на {failed}. Опитайте отново или се върнете назад."
+                )
+            );
             Notify(
                 L(
                     $"Could not apply {failed}. Review History and retry.",

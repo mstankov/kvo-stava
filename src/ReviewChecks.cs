@@ -68,6 +68,7 @@ internal static partial class Desktop
                     "Unity",
                     "explorer",
                     "KvoStava",
+                    "WhatNow",
                     "Blender",
                     "Game",
                 }.Any(AppClose.Allowed),

@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -7,26 +9,61 @@ using System.Windows.Media;
 
 namespace KvoStava;
 
+// Widget tab 3 is the chart, 4 is RAM. All other indexes are display metric IDs.
 internal sealed class Rankings
 {
+    static readonly FontFamily shield = new("Segoe MDL2 Assets");
     readonly UniformGrid tabs;
-    readonly Image[] icons = new Image[3];
-    readonly TextBlock[] initials = new TextBlock[3];
-    readonly TextBlock[] counts = new TextBlock[3];
-    readonly StackPanel rows = new();
-    readonly TextBlock[] labels = new TextBlock[3],
-        values = new TextBlock[3];
-    readonly Border[] bars = new Border[3];
-    readonly Brush[] colors =
-    [
-        Theme.Brush("Accent"),
-        Theme.Brush("Secondary"),
-        Brushes.Wheat,
-        Brushes.LightSteelBlue,
-    ];
     readonly Action changed;
-    readonly bool widgetPanel;
+    readonly Button all;
+    readonly Image[] icons = new Image[3];
+    readonly TextBlock[] initials = new TextBlock[3],
+        names = new TextBlock[3],
+        badges = new TextBlock[3];
+    readonly TextBlock[,] cells = new TextBlock[3, 4];
+    readonly Grid[] rows = new Grid[3];
+    readonly Button[] headers = new Button[4];
+    readonly TextBlock heading;
+    bool ascending,
+        userSorted;
+    readonly TextBlock scope;
+    bool Widget => tabs != null;
     public int Index { get; private set; }
+    int Metric =>
+        Widget
+            ? Index switch
+            {
+                3 => 0,
+                4 => 3,
+                _ => Index,
+            }
+            : Index;
+    static readonly string[] labels = ["GPU", "CPU", "VRAM", "RAM"];
+
+    public void Select(int index)
+    {
+        Index = index;
+        ascending = false;
+        changed?.Invoke();
+    }
+
+    static Grid Row(bool mini)
+    {
+        var result = new Grid { Height = mini ? 21 : 40 };
+        result.ColumnDefinitions.Add(
+            new ColumnDefinition { Width = new GridLength(2.2, GridUnitType.Star) }
+        );
+        for (int i = 0; i < (mini ? 1 : 4); i++)
+            result.ColumnDefinitions.Add(
+                new ColumnDefinition
+                {
+                    Width = mini
+                        ? GridLength.Auto
+                        : new GridLength(i < 2 ? 1 : 1.2, GridUnitType.Star),
+                }
+            );
+        return result;
+    }
 
     public Rankings(
         ContentControl host,
@@ -35,177 +72,250 @@ internal sealed class Rankings
         Action onChange = null
     )
     {
+        tabs = widgetTabs;
         changed = onChange;
-        widgetPanel = widgetTabs != null;
-        tabs = widgetTabs ?? new UniformGrid { Rows = 1 };
-        var panel = new DockPanel();
-        if (widgetTabs == null)
-        {
-            DockPanel.SetDock(tabs, Dock.Top);
-            panel.Children.Add(tabs);
-        }
-
-        panel.Children.Add(rows);
+        var panel = new StackPanel();
         host.Content = panel;
-        string[] titles = ["GPU", "CPU", "VRAM", widgetPanel ? "Trend" : "RAM"];
-        string[] hints =
-        [
-            "Busiest GPU engine across each app’s workers",
-            "Share of total CPU capacity",
-            "Dedicated memory across adapters",
-            widgetPanel ? "Last 90 seconds" : "Working set across all workers",
-        ];
-        for (int i = 0; i < 4; i++)
+        var header = Row(false);
+        heading = new TextBlock
         {
-            int index = i;
+            VerticalAlignment = VerticalAlignment.Center,
+            FontSize = 14,
+            FontWeight = FontWeights.SemiBold,
+        };
+        header.Children.Add(heading);
+        if (!Widget)
+            panel.Children.Add(header);
+        for (int i = 0; i < (Widget ? 5 : 4); i++)
+        {
+            int id = i;
             var tab = new Button
             {
-                Content = titles[i],
-                ToolTip = hints[i],
-                FontSize = widgetPanel ? 12 : 14,
-                Height = widgetPanel ? 23 : 32,
-                Margin = new Thickness(1, 0, 1, 2),
+                Content = Widget && id == 3 ? "Trend" : labels[id == 4 ? 3 : id],
+                FontSize = Widget ? 12 : 14,
+                Height = Widget ? 30 : 36,
+                Margin = new Thickness(1, 0, 1, 1),
+                Background = Brushes.Transparent,
             };
-            AutomationProperties.SetName(tab, titles[i]);
             tab.Click += (_, _) =>
             {
-                Index = index;
-                changed?.Invoke();
+                userSorted = true;
+                if (!Widget && Index == id)
+                {
+                    ascending = !ascending;
+                    changed?.Invoke();
+                }
+                else
+                    Select(id);
             };
-            tabs.Children.Add(tab);
+            if (Widget)
+                tabs.Children.Add(tab);
+            else
+            {
+                headers[i] = tab;
+                Grid.SetColumn(tab, i + 1);
+                header.Children.Add(tab);
+            }
         }
-        var all = new Button
+        all = new Button
         {
-            Content = "View all",
-            FontSize = widgetPanel ? 11 : 13,
-            Height = widgetPanel ? 23 : 32,
-            Margin = new Thickness(0, 0, 0, 2),
-            Background = Theme.Brush("ControlFill"),
-            ToolTip = "Search and sort all processes",
+            Content = Widget ? "All" : Desktop.L("All processes", "Всички процеси"),
+            FontSize = Widget ? 12 : 14,
+            Height = Widget ? 30 : 34,
+            HorizontalAlignment = Widget ? HorizontalAlignment.Stretch : HorizontalAlignment.Right,
         };
-        all.Click += (_, _) => open(Index);
-        tabs.Children.Add(all);
+        all.Click += (_, _) => open(Metric);
+        if (Widget)
+            tabs.Children.Add(all);
         for (int i = 0; i < 3; i++)
         {
-            var row = new Grid
+            var row = rows[i] = Row(Widget);
+            var app = new DockPanel { VerticalAlignment = VerticalAlignment.Center };
+            var icon = new Grid
             {
-                Height = widgetPanel ? 21 : 30,
-                Background = Brushes.Transparent,
-                ClipToBounds = true,
-            };
-            bars[i] = new Border
-            {
-                Opacity = .13,
-                CornerRadius = new CornerRadius(3),
-                RenderTransformOrigin = new Point(0, .5),
-                Margin = new Thickness(0, 1, 0, 1),
-            };
-            row.Children.Add(bars[i]);
-            var line = new DockPanel
-            {
-                Margin = new Thickness(5, 0, 5, 0),
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-            values[i] = new TextBlock
-            {
-                FontSize = widgetPanel ? 12 : 14,
-                FontWeight = FontWeights.SemiBold,
-                Margin = new Thickness(5, 0, 0, 0),
-            };
-            DockPanel.SetDock(values[i], Dock.Right);
-            line.Children.Add(values[i]);
-            var badge = new Grid
-            {
-                Width = 16,
-                Height = 16,
-                Margin = new Thickness(0, 0, 6, 0),
+                Height = Widget ? 16 : 22,
+                Width = Widget ? 16 : 22,
+                Margin = new Thickness(0, 0, 7, 0),
             };
             initials[i] = new TextBlock
             {
-                FontSize = 10,
+                FontSize = Widget ? 11 : 13,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
-                FontWeight = FontWeights.SemiBold,
             };
-            badge.Children.Add(
+            icon.Children.Add(
                 new Border
                 {
-                    CornerRadius = new CornerRadius(4),
                     Background = Theme.Brush("SelectedFill"),
+                    CornerRadius = new CornerRadius(4),
                     Child = initials[i],
                 }
             );
             icons[i] = new Image();
-            badge.Children.Add(icons[i]);
-            line.Children.Add(badge);
-            counts[i] = new TextBlock
+            icon.Children.Add(icons[i]);
+            app.Children.Add(icon);
+            badges[i] = new TextBlock
             {
-                FontSize = widgetPanel ? 11 : 13,
-                Foreground = Brushes.LightSteelBlue,
+                FontFamily = new FontFamily(Widget ? "Segoe MDL2 Assets" : "Segoe UI"),
+                FontSize = Widget ? 13 : 12,
+                Foreground = Theme.Brush("Accent"),
+                VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(4, 0, 4, 0),
             };
-            DockPanel.SetDock(counts[i], Dock.Right);
-            line.Children.Add(counts[i]);
-            labels[i] = new TextBlock
+            DockPanel.SetDock(badges[i], Dock.Right);
+            app.Children.Add(badges[i]);
+            names[i] = new TextBlock
             {
-                FontSize = widgetPanel ? 12 : 14,
+                FontSize = Widget ? 13 : 15,
                 TextTrimming = TextTrimming.CharacterEllipsis,
+                VerticalAlignment = VerticalAlignment.Center,
             };
-            line.Children.Add(labels[i]);
-            row.Children.Add(line);
-            rows.Children.Add(row);
+            app.Children.Add(names[i]);
+            row.Children.Add(app);
+            for (int j = 0; j < (Widget ? 1 : 4); j++)
+            {
+                var cell = cells[i, j] = new TextBlock
+                {
+                    FontSize = Widget ? 13 : 15,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    HorizontalAlignment = Widget
+                        ? HorizontalAlignment.Right
+                        : HorizontalAlignment.Center,
+                    Margin = new Thickness(3, 0, 0, 0),
+                };
+                Grid.SetColumn(cell, j + 1);
+                row.Children.Add(cell);
+            }
+            panel.Children.Add(row);
         }
-        host.SizeChanged += (_, _) =>
+        if (!Widget)
         {
-            if (widgetTabs != null)
-                Fit(host.ActualHeight);
-        };
+            var footer = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
+            DockPanel.SetDock(all, Dock.Right);
+            footer.Children.Add(all);
+            footer.Children.Add(
+                scope = new TextBlock
+                {
+                    Foreground = Theme.Brush("Muted"),
+                    FontSize = 13,
+                    TextWrapping = TextWrapping.Wrap,
+                    VerticalAlignment = VerticalAlignment.Center,
+                }
+            );
+            panel.Children.Add(footer);
+        }
+        else
+            host.SizeChanged += (_, _) =>
+            {
+                for (int i = 0; i < 3; i++)
+                    rows[i].Visibility =
+                        i == 0 || host.ActualHeight >= 21 * (i + 1) - 1
+                            ? Visibility.Visible
+                            : Visibility.Collapsed;
+            };
     }
 
-    void Fit(double height)
-    {
-        for (int i = 0; i < 3; i++)
-            rows.Children[i].Visibility =
-                i == 0 || height >= 21 * (i + 1) - 1 ? Visibility.Visible : Visibility.Collapsed;
-    }
+    static double? Value(AppGroup app, int metric) =>
+        metric switch
+        {
+            0 => app.Gpu,
+            1 => app.Cpu,
+            2 => app.Vram,
+            _ => app.Ram,
+        };
+
+    internal static string Format(double? value, int metric) =>
+        value switch
+        {
+            null => "—",
+            _ when metric < 2 => $"{value:0.0}%",
+            _ when value >= 1024 => $"{value / 1024:0.0} GiB",
+            _ => $"{value:N0} MiB",
+        };
 
     public void Paint(Workload detail)
     {
-        for (int i = 0; i < tabs.Children.Count - 1; i++)
+        if (!userSorted && Desktop.IsHomeRanking(this))
+            Index = Desktop.AdvisedMetric();
+        if (scope != null)
+            scope.Text = Desktop.L(
+                "Grouped by name · Excludes known games, system and low-use processes",
+                "Групи по име · Без познати игри, системни и слабо активни процеси"
+            );
+        for (int i = 0; i < (Widget ? 5 : 4); i++)
         {
-            var b = (Button)tabs.Children[i];
-            b.Background = i == Index ? colors[i] : Brushes.Transparent;
-            b.Foreground = i == Index ? Brushes.MidnightBlue : Brushes.LightSteelBlue;
-            if (widgetPanel)
-                AutomationProperties.SetItemStatus(b, i == Index ? "Selected" : "");
+            var tab = Widget ? (Button)tabs.Children[i] : headers[i];
+            var color =
+                i == 3 && Widget ? Theme.Brush("Accent") : Desktop.ResourceBrush(i == 4 ? 3 : i);
+            tab.Background = i == Index ? Theme.Brush("SelectedFill") : Brushes.Transparent;
+            tab.Foreground = i == Index ? color : Theme.Brush("Muted");
+            if (!Widget)
+                tab.Content = labels[i] + (i == Index ? (ascending ? " ↑" : " ↓") : "");
+            AutomationProperties.SetItemStatus(
+                tab,
+                i == Index ? Desktop.L("Selected", "Избрано") : ""
+            );
         }
-        if (Index == 3 && widgetPanel)
+        if (Widget && Index == 3)
             return;
-        var list =
-            Index == 3
-                ? Ranking.Build(detail.Processes.Groups, g => g.Ram, "RAM readings unavailable")
-                : detail.Top[Index];
-        double scale = Index >= 2 && list.Rows.Length > 0 ? list.Rows[0].Usage : 100;
+        if (!Widget)
+        {
+            heading.Text = Desktop.L("Application", "Приложение");
+            all.Content = Desktop.L("All processes", "Всички процеси");
+        }
+        var snapshot = detail.Processes;
+        int metric = Metric;
+        var groups = Widget
+            ? (metric == 3 ? Ranking.Build(snapshot.Groups, g => g.Ram, "") : detail.Top[metric])
+                .Rows.Select(c => c.App)
+                .ToArray()
+            : snapshot
+                .Background.OrderBy(g => Value(g, metric) == null)
+                .ThenBy(g => (ascending ? 1 : -1) * Value(g, metric))
+                .ThenBy(g => g.Pid)
+                .Take(3)
+                .ToArray();
         for (int i = 0; i < 3; i++)
         {
-            Consumer item = i < list.Rows.Length ? list.Rows[i] : null;
-            var app = item?.App;
+            AppGroup app = groups.ElementAtOrDefault(i);
             ProcessIcons.Update(icons[i], app?.Members[0]);
             ((Grid)icons[i].Parent).Visibility =
                 app == null ? Visibility.Collapsed : Visibility.Visible;
             initials[i].Text = app?.Members[0].Initial;
-            counts[i].Text = app?.Members.Length > 1 ? "×" + app.Members.Length : "";
-            labels[i].Text = app?.Label ?? (i == 0 ? list.Status : "");
-            values[i].Text =
-                item == null ? ""
-                : Index >= 2 ? $"{item.Usage:N0} MiB"
-                : $"{item.Usage:0.0}%";
-            rows.Children[i].SetValue(FrameworkElement.ToolTipProperty, app?.Details);
-            values[i].Foreground = bars[i].Background = colors[Index];
-            bars[i].RenderTransform = new ScaleTransform(
-                scale > 0 ? Math.Clamp((item?.Usage ?? 0) / scale, 0, 1) : 0,
-                1
+            bool protect = app != null && Desktop.IsProtected(app.Name);
+            badges[i].Text = protect
+                ? (
+                    Widget || rows[i].ActualWidth < 640
+                        ? "\uEA18"
+                        : Desktop.L("Protected", "Защитено")
+                )
+                : "";
+            badges[i].FontFamily =
+                Widget || rows[i].ActualWidth < 640 ? shield : SystemFonts.MessageFontFamily;
+            badges[i].ToolTip = protect ? Desktop.L("Protected", "Защитено") : null;
+            names[i].Text = app?.Summary
+                ?? (
+                    i > 0 ? ""
+                    : snapshot.Rows.Length == 0 ? Desktop.L("Sampling…", "Измерване…")
+                    : Desktop.L("No active apps", "Няма активни приложения")
+                );
+            rows[i].ToolTip = app?.Details;
+            AutomationProperties.SetName(
+                rows[i],
+                (app?.Details ?? names[i].Text)
+                    + (protect ? Desktop.L(" · Protected", " · Защитено") : "")
             );
+            if (!Widget)
+                rows[i].Visibility =
+                    i == 0 || app != null ? Visibility.Visible : Visibility.Collapsed;
+            for (int j = 0; j < (Widget ? 1 : 4); j++)
+            {
+                int cellMetric = Widget ? metric : j;
+                var cell = cells[i, j];
+                cell.Text = app == null ? "" : Format(Value(app, cellMetric), cellMetric);
+                cell.Foreground =
+                    cellMetric == metric ? Desktop.ResourceBrush(metric) : Theme.Brush("TextBrush");
+            }
         }
     }
 }
@@ -215,22 +325,44 @@ internal static partial class Desktop
     static Rankings mainRanks,
         performanceRanks,
         widgetRanks;
+    internal static readonly ReviewProtection AppProtection = new(
+        Path.Combine(LocalData.Root, "AppProtection.json")
+    );
+
+    internal static bool IsProtected(string executableName) =>
+        AppProtection.Readable && AppProtection.Contains(executableName);
+
+    internal static bool IsHomeRanking(Rankings rankings) => ReferenceEquals(rankings, mainRanks);
+
+    internal static int AdvisedMetric()
+    {
+        if (ButtonNamed("SignalAction").CommandParameter is Destination.VideoMemory)
+            return 2;
+        return ActiveIssue().Key switch
+        {
+            "CPU" => 1,
+            "VRAM" => 2,
+            "RAM" => 3,
+            _ => 0,
+        };
+    }
 
     static void BindRanks()
     {
+        AppProtection.Reload();
         performanceRanks = new Rankings(
             Control<ContentControl>("PerformanceRanks"),
-            i => OpenProcesses(dashboard, i),
+            i => OpenProcesses(dashboard, i, true),
             onChange: () => performanceRanks.Paint(data.Detail)
         );
         mainRanks = new Rankings(
             Control<ContentControl>("MainRanks"),
-            i => OpenProcesses(dashboard, i),
+            i => OpenProcesses(dashboard, i, true),
             onChange: () => mainRanks.Paint(data.Detail)
         );
         widgetRanks = new Rankings(
             WidgetControl<ContentControl>("WidgetRanks"),
-            i => OpenProcesses(widget, i),
+            i => OpenProcesses(widget, i, true),
             WidgetControl<UniformGrid>("RankTabs"),
             () => Safe(PaintWidget)
         );

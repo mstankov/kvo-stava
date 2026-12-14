@@ -159,6 +159,10 @@ internal static partial class Desktop
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             BindMotion();
             Theme.Apply(0, false);
+            using (var choices = typeof(Desktop).Assembly.GetManifestResourceStream("Choices.xaml"))
+                app.Resources.MergedDictionaries.Add(
+                    (ResourceDictionary)System.Windows.Markup.XamlReader.Load(choices)
+                );
             SystemParameters.StaticPropertyChanged += (_, change) =>
             {
                 if (change.PropertyName == nameof(SystemParameters.HighContrast))
@@ -171,14 +175,14 @@ internal static partial class Desktop
             tray = new Forms.NotifyIcon
             {
                 Icon = Mascot.IconFor(1),
-                Text = "KVO STAVA",
+                Text = "WHAT NOW",
                 Visible = !testing,
             };
             SetupDisplays();
             Bind();
             BindWidget();
             BindRanks();
-            BindDials();
+            BindReadings();
             BindAppearance();
             Safe(RestoreLastGame);
             SetupWelcome();
